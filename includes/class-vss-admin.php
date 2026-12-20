@@ -1,0 +1,393 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class VSS_Admin {
+
+	const OPTION_LAST_REPORT = 'vss_last_scan_report';
+
+	public function __construct() {
+		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+
+		add_action( 'wp_ajax_vss_run_stage', array( $this, 'ajax_run_stage' ) );
+		add_action( 'wp_ajax_vss_scan_files_batch', array( $this, 'ajax_scan_files_batch' ) );
+		add_action( 'wp_ajax_vss_save_report', array( $this, 'ajax_save_report' ) );
+		add_action( 'wp_ajax_vss_inspect_file', array( $this, 'ajax_inspect_file' ) );
+		add_action( 'wp_ajax_vss_quarantine_file', array( $this, 'ajax_quarantine_file' ) );
+		add_action( 'wp_ajax_vss_restore_file', array( $this, 'ajax_restore_file' ) );
+		add_action( 'wp_ajax_vss_delete_quarantined', array( $this, 'ajax_delete_quarantined' ) );
+		add_action( 'wp_ajax_vss_export_report', array( $this, 'ajax_export_report' ) );
+		add_action( 'wp_ajax_vss_save_settings', array( $this, 'ajax_save_settings' ) );
+	}
+
+	public function register_menu() {
+		add_menu_page(
+			__( 'Site Security & Anomaly Scan', 'vss-security-scan' ),
+			__( 'Security Scan', 'vss-security-scan' ),
+			'manage_options',
+			'vss-security-scan',
+			array( $this, 'render_page' ),
+			'dashicons-shield-alt',
+			80
+		);
+	}
+
+	public function enqueue_assets( $hook ) {
+		if ( $hook !== 'toplevel_page_vss-security-scan' ) {
+			return;
+		}
+		wp_enqueue_style( 'vss-admin-css', VSS_PLUGIN_URL . 'assets/admin.css', array(), VSS_VERSION );
+		wp_enqueue_script( 'vss-admin-js', VSS_PLUGIN_URL . 'assets/admin.js', array( 'jquery' ), VSS_VERSION, true );
+
+		$last_report = get_option( self::OPTION_LAST_REPORT, null );
+
+		wp_localize_script(
+			'vss-admin-js',
+			'VSS_DATA',
+			array(
+				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+				'nonce'       => wp_create_nonce( 'vss_scan_nonce' ),
+				'lastReport'  => is_array( $last_report ) ? $last_report : null,
+				'quarantine'  => VSS_Quarantine::get_all(),
+				'settings'    => VSS_Hardening::get_settings(),
+				'i18n'        => self::get_js_i18n(),
+			)
+		);
+	}
+
+	private static function get_js_i18n() {
+		return array(
+			'prep_files'           => __( 'Indexing all files on the system...', 'vss-security-scan' ),
+			'scanning_files'       => __( 'Scanning malware & permissions: {0} / {1} files...', 'vss-security-scan' ),
+			'scanning_core'        => __( 'Checking WordPress Core integrity (checksums), Drop-ins & MU-Plugins...', 'vss-security-scan' ),
+			'scanning_forensics'   => __( 'Analyzing historical anomalies (Users, DB, Cron, Logs)...', 'vss-security-scan' ),
+			'scanning_audit'       => __( 'Auditing site-wide security configuration...', 'vss-security-scan' ),
+			'saving_report'        => __( 'Saving report...', 'vss-security-scan' ),
+			'scan_done'            => __( 'Scan complete ({0} files) at {1}', 'vss-security-scan' ),
+			'scan_error'           => __( 'An error occurred during the scan. Please check Console / PHP error log.', 'vss-security-scan' ),
+			'no_data'              => __( 'No scan data yet. Click <strong>Run Full Scan</strong> to start.', 'vss-security-scan' ),
+			'malware_sec_title'    => __( '1. Detected Malware & Locked Files ({0})', 'vss-security-scan' ),
+			'no_malware'           => __( 'No malware or locked files detected.', 'vss-security-scan' ),
+			'th_severity'          => __( 'Severity', 'vss-security-scan' ),
+			'th_file'              => __( 'File', 'vss-security-scan' ),
+			'th_details'           => __( 'Details', 'vss-security-scan' ),
+			'th_perms_mtime'       => __( 'Perms / Modified', 'vss-security-scan' ),
+			'th_actions'           => __( 'Actions', 'vss-security-scan' ),
+			'line'                 => __( 'line', 'vss-security-scan' ),
+			'inspect_code'         => __( 'Inspect', 'vss-security-scan' ),
+			'quarantine'           => __( 'Quarantine', 'vss-security-scan' ),
+			'recent_sec_title'     => __( '2. PHP/JS/.htaccess Files Created or Modified in Last 30 Days ({0})', 'vss-security-scan' ),
+			'no_recent'            => __( 'No script files changed in the last 30 days.', 'vss-security-scan' ),
+			'th_age'               => __( 'Age (days)', 'vss-security-scan' ),
+			'th_mtime'             => __( 'Modified (UTC)', 'vss-security-scan' ),
+			'th_ctime'             => __( 'Created/Changed', 'vss-security-scan' ),
+			'th_perms'             => __( 'Perms', 'vss-security-scan' ),
+			'th_view'              => __( 'View', 'vss-security-scan' ),
+			'wp_version_line'      => __( 'WordPress Version: <strong>{0}</strong> ({1}) — Checksum API: <strong>{2}</strong>', 'vss-security-scan' ),
+			'mod_core_title'       => __( 'Modified Core Files ({0})', 'vss-security-scan' ),
+			'no_mod_core'          => __( 'All WordPress Core files match official checksums.', 'vss-security-scan' ),
+			'th_reason'            => __( 'Reason', 'vss-security-scan' ),
+			'unk_core_title'       => __( 'Unknown Files in wp-admin / wp-includes ({0})', 'vss-security-scan' ),
+			'no_unk_core'          => __( 'No unknown files found in wp-admin or wp-includes.', 'vss-security-scan' ),
+			'th_size'              => __( 'Size', 'vss-security-scan' ),
+			'dropins_mu_title'     => __( 'Drop-ins ({0}) & MU-Plugins ({1})', 'vss-security-scan' ),
+			'no_dropins_mu'        => __( 'No Drop-ins or MU-Plugins found.', 'vss-security-scan' ),
+			'th_type'              => __( 'Type', 'vss-security-scan' ),
+			'folder'               => __( 'Directory', 'vss-security-scan' ),
+			'users_sec_title'      => __( '1. Privileged Accounts & User Anomalies ({0})', 'vss-security-scan' ),
+			'th_username'          => __( 'Username', 'vss-security-scan' ),
+			'th_email'             => __( 'Email', 'vss-security-scan' ),
+			'th_roles'             => __( 'Roles', 'vss-security-scan' ),
+			'th_registered'        => __( 'Registered', 'vss-security-scan' ),
+			'th_sessions'          => __( 'Sessions', 'vss-security-scan' ),
+			'badge_new'            => __( 'New', 'vss-security-scan' ),
+			'options_cron_title'   => __( '2. wp_options & WP-Cron Audit', 'vss-security-scan' ),
+			'cron_summary'         => __( 'Total WP-Cron hooks: <strong>{0}</strong> | Unknown hooks to review: <strong>{1}</strong>', 'vss-security-scan' ),
+			'th_cron_hook'         => __( 'Cron Hook', 'vss-security-scan' ),
+			'th_next_run'          => __( 'Next Run (UTC)', 'vss-security-scan' ),
+			'db_inj_title'         => __( '3. Database Injection Indicators ({0})', 'vss-security-scan' ),
+			'no_db_inj'            => __( 'No suspicious &lt;script&gt;/&lt;iframe&gt;/eval() patterns found in posts/postmeta/comments.', 'vss-security-scan' ),
+			'th_table'             => __( 'Table', 'vss-security-scan' ),
+			'th_title'             => __( 'Title', 'vss-security-scan' ),
+			'sgs_logs_title'       => __( '4. SiteGround Security Historical Logs', 'vss-security-scan' ),
+			'sgs_summary'          => __( 'Total logged events: <strong>{0}</strong> (from <code>{1}</code> to <code>{2}</code>)', 'vss-security-scan' ),
+			'th_time_utc'          => __( 'Time (UTC)', 'vss-security-scan' ),
+			'th_desc'              => __( 'Description', 'vss-security-scan' ),
+			'vss_logs_title'       => __( '5. Internal Security Activity Logs ({0})', 'vss-security-scan' ),
+			'no_vss_logs'          => __( 'No internal activity logs recorded yet (or logging is disabled).', 'vss-security-scan' ),
+			'disk_logs_title'      => __( '6. Disk Log Files', 'vss-security-scan' ),
+			'audit_score_line'     => __( 'Overall Security Score: <strong>{0}/100</strong>', 'vss-security-scan' ),
+			'th_status'            => __( 'Status', 'vss-security-scan' ),
+			'th_check'             => __( 'Check', 'vss-security-scan' ),
+			'th_current'           => __( 'Current', 'vss-security-scan' ),
+			'th_recommendation'    => __( 'Recommendation', 'vss-security-scan' ),
+			'quarantine_title'     => __( 'Quarantined Files ({0})', 'vss-security-scan' ),
+			'no_quarantine'        => __( 'No files currently in quarantine.', 'vss-security-scan' ),
+			'th_orig_path'         => __( 'Original Path', 'vss-security-scan' ),
+			'th_orig_perms'        => __( 'Old Perms', 'vss-security-scan' ),
+			'th_quarantined_at'    => __( 'Quarantined At', 'vss-security-scan' ),
+			'restore'              => __( 'Restore', 'vss-security-scan' ),
+			'delete_forever'       => __( 'Delete Permanently', 'vss-security-scan' ),
+			'grp_hardening'        => __( 'Realtime Hardening (Flexible Toggles)', 'vss-security-scan' ),
+			'grp_scan_scope'       => __( 'Scan Scope (Toggle Modules)', 'vss-security-scan' ),
+			'grp_language'         => __( 'Plugin Language / Ngôn ngữ', 'vss-security-scan' ),
+			'lang_label'           => __( 'Interface Language', 'vss-security-scan' ),
+			'lang_desc'            => __( 'Choose the display language for this plugin (reload page after saving).', 'vss-security-scan' ),
+			'lang_auto'            => __( 'Auto (Follow WordPress Site Language)', 'vss-security-scan' ),
+			't_block_file_edit'    => __( 'Block Theme/Plugin editing in Admin (DISALLOW_FILE_EDIT)', 'vss-security-scan' ),
+			'd_block_file_edit'    => __( 'Immediately lock direct code editing in WP Admin.', 'vss-security-scan' ),
+			't_disable_xmlrpc'     => __( 'Disable XML-RPC (xmlrpc.php)', 'vss-security-scan' ),
+			'd_disable_xmlrpc'     => __( 'Block brute-force and pingback DDoS via xmlrpc.php.', 'vss-security-scan' ),
+			't_block_rest_users'   => __( 'Block REST API User Enumeration', 'vss-security-scan' ),
+			'd_block_rest_users'   => __( 'Hide /wp-json/wp/v2/users from unauthenticated visitors.', 'vss-security-scan' ),
+			't_block_author_enum'  => __( 'Block Author Enumeration (?author=N)', 'vss-security-scan' ),
+			'd_block_author_enum'  => __( 'Redirect ?author=N queries to prevent leaking admin usernames.', 'vss-security-scan' ),
+			't_protect_uploads'    => __( 'Block PHP Execution in wp-content/uploads/', 'vss-security-scan' ),
+			'd_protect_uploads'    => __( 'Automatically add/remove PHP execution block in uploads/.htaccess.', 'vss-security-scan' ),
+			't_hide_wp_headers'    => __( 'Hide WP Version & Add Security Headers', 'vss-security-scan' ),
+			'd_hide_wp_headers'    => __( 'Remove generator meta tag and add X-Frame-Options, X-Content-Type-Options.', 'vss-security-scan' ),
+			't_enable_act_log'     => __( 'Enable Internal Security Activity Log', 'vss-security-scan' ),
+			'd_enable_act_log'     => __( 'Record logins, failed logins, user creation, role changes, and plugin/theme switches.', 'vss-security-scan' ),
+			't_scan_malware'       => __( 'Scan Malware & Locked Files', 'vss-security-scan' ),
+			'd_scan_malware'       => __( 'Scan malware signatures, scripts in uploads/cache, and chmod 0000 files.', 'vss-security-scan' ),
+			't_scan_core'          => __( 'Check WordPress Core Integrity', 'vss-security-scan' ),
+			'd_scan_core'          => __( 'Verify MD5 checksums against api.wordpress.org, Drop-ins & MU-Plugins.', 'vss-security-scan' ),
+			't_scan_forensics'     => __( 'Analyze Historical Anomalies', 'vss-security-scan' ),
+			'd_scan_forensics'     => __( 'Audit Users, wp_options, WP-Cron, DB injections & Logs.', 'vss-security-scan' ),
+			't_scan_audit'         => __( 'Run Security Posture Audit', 'vss-security-scan' ),
+			'd_scan_audit'         => __( 'Compute overall security score and hardening recommendations.', 'vss-security-scan' ),
+			't_reduce_fp'          => __( 'Reduce Core & Vendor False Positives', 'vss-security-scan' ),
+			'd_reduce_fp'          => __( 'Skip benign hex/long-line heuristics in sodium_compat, ID3, SimplePie, polyfill.', 'vss-security-scan' ),
+			'save_settings'        => __( 'Save Settings', 'vss-security-scan' ),
+			'saving'               => __( 'Saving...', 'vss-security-scan' ),
+			'saved_ok'             => __( 'Settings saved! Reloading if language changed...', 'vss-security-scan' ),
+			'save_err'             => __( 'Error saving settings.', 'vss-security-scan' ),
+			'truncated_note'       => __( ' (Showing first 64KB)', 'vss-security-scan' ),
+			'empty_file'           => __( '(Empty file)', 'vss-security-scan' ),
+			'read_err'             => __( 'Could not read file.', 'vss-security-scan' ),
+			'confirm_quarantine'   => __( 'Move file "{0}" to Quarantine?', 'vss-security-scan' ),
+			'quarantine_ok'        => __( 'File moved to quarantine.', 'vss-security-scan' ),
+			'quarantine_err'       => __( 'Error quarantining file.', 'vss-security-scan' ),
+			'confirm_restore'      => __( 'Restore this file to its original location?', 'vss-security-scan' ),
+			'restore_err'          => __( 'Error restoring file.', 'vss-security-scan' ),
+			'confirm_delete'       => __( 'Permanently delete this file from the server? This cannot be undone!', 'vss-security-scan' ),
+			'delete_err'           => __( 'Error deleting file.', 'vss-security-scan' ),
+		);
+	}
+
+	private function verify_ajax_access() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => 'Bạn không có quyền thực hiện thao tác này.' ), 403 );
+		}
+		check_ajax_referer( 'vss_scan_nonce', 'nonce' );
+	}
+
+	public function ajax_run_stage() {
+		$this->verify_ajax_access();
+		$stage = isset( $_POST['stage'] ) ? sanitize_key( wp_unslash( $_POST['stage'] ) ) : '';
+
+		switch ( $stage ) {
+			case 'prepare_files':
+				wp_send_json_success( VSS_File_Scanner::prepare_file_list() );
+				break;
+			case 'core_integrity':
+				wp_send_json_success( VSS_Core_Integrity::run() );
+				break;
+			case 'forensics':
+				wp_send_json_success( VSS_Forensics::run() );
+				break;
+			case 'security_audit':
+				wp_send_json_success( VSS_Security_Audit::run() );
+				break;
+			default:
+				wp_send_json_error( array( 'message' => 'Stage không hợp lệ.' ), 400 );
+		}
+	}
+
+	public function ajax_scan_files_batch() {
+		$this->verify_ajax_access();
+		$offset = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
+		$limit  = isset( $_POST['limit'] ) ? min( 500, max( 50, (int) $_POST['limit'] ) ) : 250;
+		wp_send_json_success( VSS_File_Scanner::scan_batch( $offset, $limit ) );
+	}
+
+	public function ajax_save_report() {
+		$this->verify_ajax_access();
+		$raw = isset( $_POST['report'] ) ? wp_unslash( $_POST['report'] ) : '';
+		if ( strlen( $raw ) > 5242880 ) {
+			wp_send_json_error( array( 'message' => 'Report payload exceeds maximum allowed size.' ), 400 );
+		}
+		$decoded = json_decode( $raw, true );
+		if ( ! is_array( $decoded ) ) {
+			wp_send_json_error( array( 'message' => 'Dữ liệu báo cáo không hợp lệ.' ), 400 );
+		}
+		$decoded['scanned_at'] = gmdate( 'Y-m-d H:i:s' ) . ' UTC';
+		update_option( self::OPTION_LAST_REPORT, $decoded, false );
+		wp_send_json_success( array( 'saved' => true, 'scanned_at' => $decoded['scanned_at'] ) );
+	}
+
+	public function ajax_inspect_file() {
+		$this->verify_ajax_access();
+		$file = isset( $_POST['file'] ) ? wp_unslash( $_POST['file'] ) : '';
+		$res  = VSS_Quarantine::inspect_file( $file );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( $res );
+	}
+
+	public function ajax_quarantine_file() {
+		$this->verify_ajax_access();
+		$file = isset( $_POST['file'] ) ? wp_unslash( $_POST['file'] ) : '';
+		$res  = VSS_Quarantine::quarantine_file( $file );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'item' => $res, 'quarantine' => VSS_Quarantine::get_all() ) );
+	}
+
+	public function ajax_restore_file() {
+		$this->verify_ajax_access();
+		$id  = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : '';
+		$res = VSS_Quarantine::restore_file( $id );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'quarantine' => VSS_Quarantine::get_all() ) );
+	}
+
+	public function ajax_delete_quarantined() {
+		$this->verify_ajax_access();
+		$id  = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : '';
+		$res = VSS_Quarantine::delete_quarantined( $id );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'quarantine' => VSS_Quarantine::get_all() ) );
+	}
+
+	public function ajax_export_report() {
+		$this->verify_ajax_access();
+		$report = get_option( self::OPTION_LAST_REPORT, array() );
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="security-scan-report-' . gmdate( 'Ymd-His' ) . '.json"' );
+		echo wp_json_encode( $report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+		exit;
+	}
+
+	public function ajax_save_settings() {
+		$this->verify_ajax_access();
+		$raw = isset( $_POST['settings'] ) ? wp_unslash( $_POST['settings'] ) : '';
+		$decoded = json_decode( $raw, true );
+		if ( ! is_array( $decoded ) ) {
+			wp_send_json_error( array( 'message' => 'Dữ liệu cài đặt không hợp lệ.' ), 400 );
+		}
+		$saved = VSS_Hardening::save_settings( $decoded );
+		wp_send_json_success( array( 'settings' => $saved ) );
+	}
+
+	public function render_page() {
+		?>
+		<div class="wrap vss-wrap">
+			<div class="vss-shell">
+				<header class="vss-header">
+					<div class="vss-header-title">
+						<div class="vss-brand-row">
+							<span class="vss-status-dot vss-dot-neutral" id="vss-global-dot"></span>
+							<h1><?php esc_html_e( 'Site Security & Anomaly Scanner', 'vss-security-scan' ); ?></h1>
+						</div>
+						<p class="vss-subtitle"><?php esc_html_e( 'Malware signatures, SiteGround-locked files, Core checksums, historical forensics, and hardening controls.', 'vss-security-scan' ); ?></p>
+					</div>
+					<div class="vss-header-actions">
+						<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-ajax.php?action=vss_export_report' ), 'vss_scan_nonce', 'nonce' ) ); ?>" id="vss-export-btn" class="vss-btn vss-btn-secondary" style="display:none;">
+							<span class="dashicons dashicons-download"></span>
+							<span><?php esc_html_e( 'Export JSON', 'vss-security-scan' ); ?></span>
+						</a>
+						<button type="button" id="vss-start-scan" class="vss-btn vss-btn-primary">
+							<span class="dashicons dashicons-search"></span>
+							<span><?php esc_html_e( 'Run Full Scan', 'vss-security-scan' ); ?></span>
+						</button>
+					</div>
+				</header>
+
+				<div id="vss-progress-box" class="vss-progress-panel" style="display:none;">
+					<div class="vss-progress-meta">
+						<span id="vss-progress-label"><?php esc_html_e( 'Preparing...', 'vss-security-scan' ); ?></span>
+						<span id="vss-progress-pct" class="vss-mono">0%</span>
+					</div>
+					<div class="vss-progress-track">
+						<div id="vss-progress-bar" class="vss-progress-bar" style="width:0%;"></div>
+					</div>
+				</div>
+
+				<section class="vss-metrics-strip" id="vss-summary-grid">
+					<div class="vss-metric vss-metric-score">
+						<div class="vss-score-ring-wrap">
+							<svg class="vss-score-ring" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+								<circle class="vss-ring-bg" cx="22" cy="22" r="18" fill="none" stroke-width="4" />
+								<circle class="vss-ring-fg" id="vss-score-arc" cx="22" cy="22" r="18" fill="none" stroke-width="4" stroke-dasharray="113.1" stroke-dashoffset="113.1" />
+							</svg>
+						</div>
+						<div class="vss-metric-body">
+							<div class="vss-metric-label"><?php esc_html_e( 'Security Score', 'vss-security-scan' ); ?></div>
+							<div class="vss-metric-val vss-mono" id="vss-security-score">—</div>
+						</div>
+					</div>
+					<div class="vss-metric">
+						<div class="vss-metric-label">
+							<span class="vss-status-dot vss-dot-danger"></span>
+							<?php esc_html_e( 'Critical Threats', 'vss-security-scan' ); ?>
+						</div>
+						<div class="vss-metric-val vss-mono" id="vss-cnt-critical">—</div>
+					</div>
+					<div class="vss-metric">
+						<div class="vss-metric-label">
+							<span class="vss-status-dot vss-dot-warn"></span>
+							<?php esc_html_e( 'Locked Files (SiteGround)', 'vss-security-scan' ); ?>
+						</div>
+						<div class="vss-metric-val vss-mono" id="vss-cnt-locked">—</div>
+					</div>
+					<div class="vss-metric">
+						<div class="vss-metric-label">
+							<span class="vss-status-dot vss-dot-muted"></span>
+							<?php esc_html_e( 'Warnings / Core / DB', 'vss-security-scan' ); ?>
+						</div>
+						<div class="vss-metric-val vss-mono" id="vss-cnt-warnings">—</div>
+					</div>
+				</section>
+
+				<nav class="vss-tabs" role="tablist">
+					<a href="#tab-malware" class="vss-tab is-active" data-tab="tab-malware"><?php esc_html_e( 'Malware & File Anomalies', 'vss-security-scan' ); ?></a>
+					<a href="#tab-core" class="vss-tab" data-tab="tab-core"><?php esc_html_e( 'Core Integrity & Drop-ins', 'vss-security-scan' ); ?></a>
+					<a href="#tab-forensics" class="vss-tab" data-tab="tab-forensics"><?php esc_html_e( 'Historical Anomalies', 'vss-security-scan' ); ?></a>
+					<a href="#tab-audit" class="vss-tab" data-tab="tab-audit"><?php esc_html_e( 'Security Audit', 'vss-security-scan' ); ?></a>
+					<a href="#tab-quarantine" class="vss-tab" data-tab="tab-quarantine"><?php esc_html_e( 'Quarantine', 'vss-security-scan' ); ?></a>
+					<a href="#tab-settings" class="vss-tab" data-tab="tab-settings"><?php esc_html_e( 'Hardening & Settings', 'vss-security-scan' ); ?></a>
+				</nav>
+
+				<div class="vss-panels">
+					<div id="tab-malware" class="vss-tab-panel active"></div>
+					<div id="tab-core" class="vss-tab-panel"></div>
+					<div id="tab-forensics" class="vss-tab-panel"></div>
+					<div id="tab-audit" class="vss-tab-panel"></div>
+					<div id="tab-quarantine" class="vss-tab-panel"></div>
+					<div id="tab-settings" class="vss-tab-panel"></div>
+				</div>
+			</div>
+
+			<!-- Modal Inspect Code -->
+			<div id="vss-modal" class="vss-modal" style="display:none;">
+				<div class="vss-modal-content">
+					<div class="vss-modal-header">
+						<span id="vss-modal-title" class="vss-mono"><?php esc_html_e( 'Inspect File', 'vss-security-scan' ); ?></span>
+						<button type="button" class="vss-modal-close" aria-label="Close">&times;</button>
+					</div>
+					<pre id="vss-modal-code" class="vss-code-view"></pre>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+}

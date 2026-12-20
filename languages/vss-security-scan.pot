@@ -1,0 +1,602 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Site Security & Anomaly Scanner 1.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: vss-security-scan\n"
+
+msgid "Site Security & Anomaly Scan"
+msgstr ""
+
+msgid "Security Scan"
+msgstr ""
+
+msgid "Indexing all files on the system..."
+msgstr ""
+
+msgid "Scanning malware & permissions: {0} / {1} files..."
+msgstr ""
+
+msgid "Checking WordPress Core integrity (checksums), Drop-ins & MU-Plugins..."
+msgstr ""
+
+msgid "Analyzing historical anomalies (Users, DB, Cron, Logs)..."
+msgstr ""
+
+msgid "Auditing site-wide security configuration..."
+msgstr ""
+
+msgid "Saving report..."
+msgstr ""
+
+msgid "Scan complete ({0} files) at {1}"
+msgstr ""
+
+msgid "An error occurred during the scan. Please check Console / PHP error log."
+msgstr ""
+
+msgid "No scan data yet. Click <strong>Run Full Scan</strong> to start."
+msgstr ""
+
+msgid "1. Detected Malware & Locked Files ({0})"
+msgstr ""
+
+msgid "No malware or locked files detected."
+msgstr ""
+
+msgid "Severity"
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Perms / Modified"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+msgid "line"
+msgstr ""
+
+msgid "Inspect"
+msgstr ""
+
+msgid "Quarantine"
+msgstr ""
+
+msgid "2. PHP/JS/.htaccess Files Created or Modified in Last 30 Days ({0})"
+msgstr ""
+
+msgid "No script files changed in the last 30 days."
+msgstr ""
+
+msgid "Age (days)"
+msgstr ""
+
+msgid "Modified (UTC)"
+msgstr ""
+
+msgid "Created/Changed"
+msgstr ""
+
+msgid "Perms"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "WordPress Version: <strong>{0}</strong> ({1}) — Checksum API: <strong>{2}</strong>"
+msgstr ""
+
+msgid "Modified Core Files ({0})"
+msgstr ""
+
+msgid "All WordPress Core files match official checksums."
+msgstr ""
+
+msgid "Reason"
+msgstr ""
+
+msgid "Unknown Files in wp-admin / wp-includes ({0})"
+msgstr ""
+
+msgid "No unknown files found in wp-admin or wp-includes."
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Drop-ins ({0}) & MU-Plugins ({1})"
+msgstr ""
+
+msgid "No Drop-ins or MU-Plugins found."
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Directory"
+msgstr ""
+
+msgid "1. Privileged Accounts & User Anomalies ({0})"
+msgstr ""
+
+msgid "Username"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+msgid "Roles"
+msgstr ""
+
+msgid "Registered"
+msgstr ""
+
+msgid "Sessions"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "2. wp_options & WP-Cron Audit"
+msgstr ""
+
+msgid "Total WP-Cron hooks: <strong>{0}</strong> | Unknown hooks to review: <strong>{1}</strong>"
+msgstr ""
+
+msgid "Cron Hook"
+msgstr ""
+
+msgid "Next Run (UTC)"
+msgstr ""
+
+msgid "3. Database Injection Indicators ({0})"
+msgstr ""
+
+msgid "No suspicious &lt;script&gt;/&lt;iframe&gt;/eval() patterns found in posts/postmeta/comments."
+msgstr ""
+
+msgid "Table"
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "4. SiteGround Security Historical Logs"
+msgstr ""
+
+msgid "Total logged events: <strong>{0}</strong> (from <code>{1}</code> to <code>{2}</code>)"
+msgstr ""
+
+msgid "Time (UTC)"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "5. Internal Security Activity Logs ({0})"
+msgstr ""
+
+msgid "No internal activity logs recorded yet (or logging is disabled)."
+msgstr ""
+
+msgid "6. Disk Log Files"
+msgstr ""
+
+msgid "Overall Security Score: <strong>{0}/100</strong>"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Check"
+msgstr ""
+
+msgid "Current"
+msgstr ""
+
+msgid "Recommendation"
+msgstr ""
+
+msgid "Quarantined Files ({0})"
+msgstr ""
+
+msgid "No files currently in quarantine."
+msgstr ""
+
+msgid "Original Path"
+msgstr ""
+
+msgid "Old Perms"
+msgstr ""
+
+msgid "Quarantined At"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Delete Permanently"
+msgstr ""
+
+msgid "Realtime Hardening (Flexible Toggles)"
+msgstr ""
+
+msgid "Scan Scope (Toggle Modules)"
+msgstr ""
+
+msgid "Plugin Language / Ngôn ngữ"
+msgstr ""
+
+msgid "Interface Language"
+msgstr ""
+
+msgid "Choose the display language for this plugin (reload page after saving)."
+msgstr ""
+
+msgid "Auto (Follow WordPress Site Language)"
+msgstr ""
+
+msgid "Block Theme/Plugin editing in Admin (DISALLOW_FILE_EDIT)"
+msgstr ""
+
+msgid "Immediately lock direct code editing in WP Admin."
+msgstr ""
+
+msgid "Disable XML-RPC (xmlrpc.php)"
+msgstr ""
+
+msgid "Block brute-force and pingback DDoS via xmlrpc.php."
+msgstr ""
+
+msgid "Block REST API User Enumeration"
+msgstr ""
+
+msgid "Hide /wp-json/wp/v2/users from unauthenticated visitors."
+msgstr ""
+
+msgid "Block Author Enumeration (?author=N)"
+msgstr ""
+
+msgid "Redirect ?author=N queries to prevent leaking admin usernames."
+msgstr ""
+
+msgid "Block PHP Execution in wp-content/uploads/"
+msgstr ""
+
+msgid "Automatically add/remove PHP execution block in uploads/.htaccess."
+msgstr ""
+
+msgid "Hide WP Version & Add Security Headers"
+msgstr ""
+
+msgid "Remove generator meta tag and add X-Frame-Options, X-Content-Type-Options."
+msgstr ""
+
+msgid "Enable Internal Security Activity Log"
+msgstr ""
+
+msgid "Record logins, failed logins, user creation, role changes, and plugin/theme switches."
+msgstr ""
+
+msgid "Scan Malware & Locked Files"
+msgstr ""
+
+msgid "Scan malware signatures, scripts in uploads/cache, and chmod 0000 files."
+msgstr ""
+
+msgid "Check WordPress Core Integrity"
+msgstr ""
+
+msgid "Verify MD5 checksums against api.wordpress.org, Drop-ins & MU-Plugins."
+msgstr ""
+
+msgid "Analyze Historical Anomalies"
+msgstr ""
+
+msgid "Audit Users, wp_options, WP-Cron, DB injections & Logs."
+msgstr ""
+
+msgid "Run Security Posture Audit"
+msgstr ""
+
+msgid "Compute overall security score and hardening recommendations."
+msgstr ""
+
+msgid "Reduce Core & Vendor False Positives"
+msgstr ""
+
+msgid "Skip benign hex/long-line heuristics in sodium_compat, ID3, SimplePie, polyfill."
+msgstr ""
+
+msgid "Save Settings"
+msgstr ""
+
+msgid "Saving..."
+msgstr ""
+
+msgid "Settings saved! Reloading if language changed..."
+msgstr ""
+
+msgid "Error saving settings."
+msgstr ""
+
+msgid " (Showing first 64KB)"
+msgstr ""
+
+msgid "(Empty file)"
+msgstr ""
+
+msgid "Could not read file."
+msgstr ""
+
+msgid "Move file \"{0}\" to Quarantine?"
+msgstr ""
+
+msgid "File moved to quarantine."
+msgstr ""
+
+msgid "Error quarantining file."
+msgstr ""
+
+msgid "Restore this file to its original location?"
+msgstr ""
+
+msgid "Error restoring file."
+msgstr ""
+
+msgid "Permanently delete this file from the server? This cannot be undone!"
+msgstr ""
+
+msgid "Error deleting file."
+msgstr ""
+
+msgid "Site Security & Historical Anomaly Scanner"
+msgstr ""
+
+msgid "Scan malware, SiteGround-locked (non-executable) files, WordPress Core integrity, historical behavioral anomalies & full-site security."
+msgstr ""
+
+msgid "Run Full Scan"
+msgstr ""
+
+msgid "Export JSON Report"
+msgstr ""
+
+msgid "Preparing..."
+msgstr ""
+
+msgid "Critical Threats"
+msgstr ""
+
+msgid "Locked Files (SiteGround)"
+msgstr ""
+
+msgid "Warnings / Core / DB"
+msgstr ""
+
+msgid "Security Score"
+msgstr ""
+
+msgid "Malware & File Anomalies"
+msgstr ""
+
+msgid "Core Integrity & Drop-ins"
+msgstr ""
+
+msgid "Historical Anomalies"
+msgstr ""
+
+msgid "Security Audit"
+msgstr ""
+
+msgid "Hardening & Settings"
+msgstr ""
+
+msgid "Inspect File"
+msgstr ""
+
+msgid "File is unreadable (possibly locked by SiteGround)"
+msgstr ""
+
+msgid "MD5 checksum does not match official WordPress %s"
+msgstr ""
+
+msgid "Could not fetch checksums from api.wordpress.org"
+msgstr ""
+
+msgid "File has non-executable / locked permissions (chmod %s) — strong sign of SiteGround malware quarantine."
+msgstr ""
+
+msgid "Executable file (%s) found inside uploads/cache/backup directory — highly suspicious."
+msgstr ""
+
+msgid "Hidden filename or suspicious double extension: "
+msgstr ""
+
+msgid "Abnormally long PHP line (%d bytes) containing decode/obfuscation calls."
+msgstr ""
+
+msgid "Administrator account \"%1$s\" (%2$s) was recently created within the last 30 days (%3$s)."
+msgstr ""
+
+msgid "DANGER: \"Anyone can register\" is enabled with Default Role set to Administrator!"
+msgstr ""
+
+msgid "siteurl (%1$s) and home (%2$s) hosts do not match!"
+msgstr ""
+
+msgid "Plugin is active in DB but missing on disk: "
+msgstr ""
+
+msgid "Contains <script>/<iframe> tag or suspicious JS calls (eval/atob/fromCharCode/document.write)"
+msgstr ""
+
+msgid "Postmeta contains <script> or suspicious decode payload"
+msgstr ""
+
+msgid "Comment contains <script> tag or XSS event handler"
+msgstr ""
+
+msgid "SiteGround Security log table (%s) not found."
+msgstr ""
+
+msgid "User \"%1$s\" (%2$s) logged in successfully"
+msgstr ""
+
+msgid "Failed login attempt for username \"%s\""
+msgstr ""
+
+msgid "New user account created: \"%s\""
+msgstr ""
+
+msgid "User \"%1$s\" role changed from [%2$s] to [%3$s]"
+msgstr ""
+
+msgid "Activated plugin: "
+msgstr ""
+
+msgid "Deactivated plugin: "
+msgstr ""
+
+msgid "Switched theme to: "
+msgstr ""
+
+msgid "File not found: "
+msgstr ""
+
+msgid "Invalid file path."
+msgstr ""
+
+msgid "File is locked / unreadable (chmod 0000 / non-executable). Please inspect or quarantine via File Manager / SSH if needed."
+msgstr ""
+
+msgid "Cannot directly quarantine core system file (%s). Please inspect and clean manually."
+msgstr ""
+
+msgid "Could not move file (check server directory permissions)."
+msgstr ""
+
+msgid "Quarantine item not found."
+msgstr ""
+
+msgid "Quarantined file no longer exists on disk."
+msgstr ""
+
+msgid "Could not restore file to its original location."
+msgstr ""
+
+msgid "Could not permanently delete file."
+msgstr ""
+
+msgid "Disable Plugin/Theme File Editing in Admin (DISALLOW_FILE_EDIT)"
+msgstr ""
+
+msgid "Enabled (wp-config.php)"
+msgstr ""
+
+msgid "Enabled (via Security Scan)"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Enable \"Block Theme/Plugin editing in Admin\" in the Settings & Hardening tab or add define('DISALLOW_FILE_EDIT', true); to wp-config.php."
+msgstr ""
+
+msgid "Disable Debug Display on Production (WP_DEBUG_DISPLAY)"
+msgstr ""
+
+msgid "Set WP_DEBUG_DISPLAY to false on production to avoid leaking server paths."
+msgstr ""
+
+msgid "Database Table Prefix"
+msgstr ""
+
+msgid "Using default wp_ prefix. Consider a custom prefix to reduce automated SQL injection risk."
+msgstr ""
+
+msgid "Using custom table prefix."
+msgstr ""
+
+msgid "PHP Version"
+msgstr ""
+
+msgid "PHP version is actively supported with security updates."
+msgstr ""
+
+msgid "Upgrade PHP to 8.1+ or 8.2/8.3 in SiteGround Site Tools."
+msgstr ""
+
+msgid "HTTPS & FORCE_SSL_ADMIN"
+msgstr ""
+
+msgid "HTTPS active"
+msgstr ""
+
+msgid "HTTP (or local)"
+msgstr ""
+
+msgid "Ensure site-wide HTTPS and define('FORCE_SSL_ADMIN', true); on production."
+msgstr ""
+
+msgid "Protected by uploads/.htaccess"
+msgstr ""
+
+msgid "No PHP execution block in uploads/.htaccess"
+msgstr ""
+
+msgid "Enable \"Block PHP execution in wp-content/uploads/\" in Settings & Hardening to prevent webshell uploads."
+msgstr ""
+
+msgid "ACTIVE"
+msgstr ""
+
+msgid "inactive"
+msgstr ""
+
+msgid "File Manager / Direct Code Editor Plugins (File Manager / WPide)"
+msgstr ""
+
+msgid "None detected"
+msgstr ""
+
+msgid "Remove plugins like WPide or File Manager if not strictly needed — they are prime targets for attackers."
+msgstr ""
+
+msgid "Outdated Plugins/Themes & Inactive Plugins"
+msgstr ""
+
+msgid "%1$d plugins need update, %2$d themes need update, %3$d inactive plugins"
+msgstr ""
+
+msgid "Update all plugins/themes to the latest versions and delete unused plugins/themes."
+msgstr ""
+
+msgid "XML-RPC Status (xmlrpc.php)"
+msgstr ""
+
+msgid "Blocked by Security Scan"
+msgstr ""
+
+msgid "xmlrpc.php exists (not blocked)"
+msgstr ""
+
+msgid "Not present"
+msgstr ""
+
+msgid "Enable \"Disable XML-RPC\" in Settings & Hardening if you do not use Jetpack or the WordPress mobile app."
+msgstr ""
+
+msgid "wp-config.php File Permissions"
+msgstr ""
+
+msgid "Recommended chmod 0440, 0600, or 0644 for wp-config.php on Linux hosting."
+msgstr ""
+

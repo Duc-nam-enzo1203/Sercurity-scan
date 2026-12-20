@@ -1,0 +1,4 @@
+security-scan-report-*.json
+*.log
+.DS_Store
+Thumbs.db

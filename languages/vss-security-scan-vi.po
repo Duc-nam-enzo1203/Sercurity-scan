@@ -1,0 +1,603 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Site Security & Anomaly Scanner 1.0.0\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Site Security & Anomaly Scan"
+msgstr "Site Security & Anomaly Scan"
+
+msgid "Security Scan"
+msgstr "Security Scan"
+
+msgid "Indexing all files on the system..."
+msgstr "Đang lập danh sách toàn bộ file trên hệ thống..."
+
+msgid "Scanning malware & permissions: {0} / {1} files..."
+msgstr "Đang quét mã độc & quyền file: {0} / {1} files..."
+
+msgid "Checking WordPress Core integrity (checksums), Drop-ins & MU-Plugins..."
+msgstr "Đang kiểm tra toàn vẹn WordPress Core (checksums), Drop-ins & MU-Plugins..."
+
+msgid "Analyzing historical anomalies (Users, DB, Cron, Logs)..."
+msgstr "Đang phân tích hành vi bất thường lịch sử (Users, DB, Cron, Logs)..."
+
+msgid "Auditing site-wide security configuration..."
+msgstr "Đang đánh giá cấu hình bảo mật toàn site..."
+
+msgid "Saving report..."
+msgstr "Đang lưu báo cáo..."
+
+msgid "Scan complete ({0} files) at {1}"
+msgstr "Hoàn tất quét ({0} files) lúc {1}"
+
+msgid "An error occurred during the scan. Please check Console / PHP error log."
+msgstr "Có lỗi xảy ra trong quá trình quét. Vui lòng kiểm tra Console / PHP error log."
+
+msgid "No scan data yet. Click <strong>Run Full Scan</strong> to start."
+msgstr "Chưa có dữ liệu quét. Nhấn <strong>Quét toàn bộ hệ thống</strong> để bắt đầu."
+
+msgid "1. Detected Malware & Locked Files ({0})"
+msgstr "1. Phát hiện mã độc & File bị khóa quyền ({0})"
+
+msgid "No malware or locked files detected."
+msgstr "Không phát hiện file nhiễm mã độc hoặc bị khóa quyền."
+
+msgid "Severity"
+msgstr "Mức độ"
+
+msgid "File"
+msgstr "File"
+
+msgid "Details"
+msgstr "Chi tiết"
+
+msgid "Perms / Modified"
+msgstr "Quyền / Sửa lần cuối"
+
+msgid "Actions"
+msgstr "Thao tác"
+
+msgid "line"
+msgstr "dòng"
+
+msgid "Inspect"
+msgstr "Xem code"
+
+msgid "Quarantine"
+msgstr "Cách ly"
+
+msgid "2. PHP/JS/.htaccess Files Created or Modified in Last 30 Days ({0})"
+msgstr "2. File PHP/JS/.htaccess được tạo hoặc chỉnh sửa trong 30 ngày gần nhất ({0})"
+
+msgid "No script files changed in the last 30 days."
+msgstr "Không có file script nào thay đổi trong 30 ngày gần nhất."
+
+msgid "Age (days)"
+msgstr "Tuổi (ngày)"
+
+msgid "Modified (UTC)"
+msgstr "Modified (UTC)"
+
+msgid "Created/Changed"
+msgstr "Created/Changed"
+
+msgid "Perms"
+msgstr "Quyền"
+
+msgid "View"
+msgstr "Xem"
+
+msgid "WordPress Version: <strong>{0}</strong> ({1}) — Checksum API: <strong>{2}</strong>"
+msgstr "Phiên bản WordPress: <strong>{0}</strong> ({1}) — Trạng thái API Checksum: <strong>{2}</strong>"
+
+msgid "Modified Core Files ({0})"
+msgstr "File Core bị chỉnh sửa ({0})"
+
+msgid "All WordPress Core files match official checksums."
+msgstr "Toàn bộ file WordPress Core khớp với checksum chính thức."
+
+msgid "Reason"
+msgstr "Lý do"
+
+msgid "Unknown Files in wp-admin / wp-includes ({0})"
+msgstr "File lạ nằm trong wp-admin / wp-includes ({0})"
+
+msgid "No unknown files found in wp-admin or wp-includes."
+msgstr "Không có file lạ trong wp-admin hoặc wp-includes."
+
+msgid "Size"
+msgstr "Dung lượng"
+
+msgid "Drop-ins ({0}) & MU-Plugins ({1})"
+msgstr "Drop-ins ({0}) & MU-Plugins ({1})"
+
+msgid "No Drop-ins or MU-Plugins found."
+msgstr "Không có Drop-ins hoặc MU-Plugins."
+
+msgid "Type"
+msgstr "Loại"
+
+msgid "Directory"
+msgstr "Thư mục"
+
+msgid "1. Privileged Accounts & User Anomalies ({0})"
+msgstr "1. Tài khoản đặc quyền & Bất thường người dùng ({0})"
+
+msgid "Username"
+msgstr "Username"
+
+msgid "Email"
+msgstr "Email"
+
+msgid "Roles"
+msgstr "Quyền (Roles)"
+
+msgid "Registered"
+msgstr "Ngày tạo"
+
+msgid "Sessions"
+msgstr "Sessions"
+
+msgid "New"
+msgstr "Mới"
+
+msgid "2. wp_options & WP-Cron Audit"
+msgstr "2. Kiểm tra wp_options & WP-Cron"
+
+msgid "Total WP-Cron hooks: <strong>{0}</strong> | Unknown hooks to review: <strong>{1}</strong>"
+msgstr "Tổng WP-Cron hooks: <strong>{0}</strong> | Hooks lạ cần kiểm tra: <strong>{1}</strong>"
+
+msgid "Cron Hook"
+msgstr "Cron Hook"
+
+msgid "Next Run (UTC)"
+msgstr "Lần chạy kế tiếp (UTC)"
+
+msgid "3. Database Injection Indicators ({0})"
+msgstr "3. Dấu hiệu chèn mã độc trong Database ({0})"
+
+msgid "No suspicious &lt;script&gt;/&lt;iframe&gt;/eval() patterns found in posts/postmeta/comments."
+msgstr "Không phát hiện thẻ &lt;script&gt;/&lt;iframe&gt;/eval() đáng ngờ trong posts/postmeta/comments."
+
+msgid "Table"
+msgstr "Bảng"
+
+msgid "Title"
+msgstr "Tiêu đề"
+
+msgid "4. SiteGround Security Historical Logs"
+msgstr "4. Lịch sử hoạt động từ SiteGround Security Logs"
+
+msgid "Total logged events: <strong>{0}</strong> (from <code>{1}</code> to <code>{2}</code>)"
+msgstr "Tổng sự kiện đã ghi nhận: <strong>{0}</strong> (từ <code>{1}</code> đến <code>{2}</code>)"
+
+msgid "Time (UTC)"
+msgstr "Thời gian (UTC)"
+
+msgid "Description"
+msgstr "Mô tả"
+
+msgid "5. Internal Security Activity Logs ({0})"
+msgstr "5. Nhật ký hoạt động bảo mật nội bộ ({0})"
+
+msgid "No internal activity logs recorded yet (or logging is disabled)."
+msgstr "Chưa có nhật ký nội bộ (hoặc tính năng ghi nhật ký đang tắt)."
+
+msgid "6. Disk Log Files"
+msgstr "6. File Log trên ổ đĩa"
+
+msgid "Overall Security Score: <strong>{0}/100</strong>"
+msgstr "Điểm bảo mật tổng thể: <strong>{0}/100</strong>"
+
+msgid "Status"
+msgstr "Trạng thái"
+
+msgid "Check"
+msgstr "Hạng mục"
+
+msgid "Current"
+msgstr "Hiện trạng"
+
+msgid "Recommendation"
+msgstr "Khuyến nghị xử lý"
+
+msgid "Quarantined Files ({0})"
+msgstr "Danh sách file đang cách ly ({0})"
+
+msgid "No files currently in quarantine."
+msgstr "Chưa có file nào trong khu vực cách ly."
+
+msgid "Original Path"
+msgstr "Đường dẫn gốc"
+
+msgid "Old Perms"
+msgstr "Quyền cũ"
+
+msgid "Quarantined At"
+msgstr "Thời gian cách ly"
+
+msgid "Restore"
+msgstr "Khôi phục"
+
+msgid "Delete Permanently"
+msgstr "Xóa vĩnh viễn"
+
+msgid "Realtime Hardening (Flexible Toggles)"
+msgstr "Bảo vệ Realtime (Bật/Tắt linh hoạt)"
+
+msgid "Scan Scope (Toggle Modules)"
+msgstr "Phạm vi Quét (Bật/Tắt từng module)"
+
+msgid "Plugin Language / Ngôn ngữ"
+msgstr "Ngôn ngữ Plugin / Language"
+
+msgid "Interface Language"
+msgstr "Ngôn ngữ giao diện"
+
+msgid "Choose the display language for this plugin (reload page after saving)."
+msgstr "Chọn ngôn ngữ hiển thị cho plugin (tải lại trang sau khi lưu)."
+
+msgid "Auto (Follow WordPress Site Language)"
+msgstr "Tự động (Theo ngôn ngữ WordPress)"
+
+msgid "Block Theme/Plugin editing in Admin (DISALLOW_FILE_EDIT)"
+msgstr "Chặn sửa Theme/Plugin trong Admin (DISALLOW_FILE_EDIT)"
+
+msgid "Immediately lock direct code editing in WP Admin."
+msgstr "Khóa quyền chỉnh sửa code trực tiếp trong WP Admin ngay lập tức."
+
+msgid "Disable XML-RPC (xmlrpc.php)"
+msgstr "Tắt XML-RPC (xmlrpc.php)"
+
+msgid "Block brute-force and pingback DDoS via xmlrpc.php."
+msgstr "Chặn brute-force và pingback DDoS qua xmlrpc.php."
+
+msgid "Block REST API User Enumeration"
+msgstr "Chặn dò Username qua REST API"
+
+msgid "Hide /wp-json/wp/v2/users from unauthenticated visitors."
+msgstr "Ẩn endpoint /wp-json/wp/v2/users đối với khách chưa đăng nhập."
+
+msgid "Block Author Enumeration (?author=N)"
+msgstr "Chặn dò tác giả (?author=N)"
+
+msgid "Redirect ?author=N queries to prevent leaking admin usernames."
+msgstr "Chuyển hướng truy vấn ?author=N để không lộ username admin."
+
+msgid "Block PHP Execution in wp-content/uploads/"
+msgstr "Chặn thực thi PHP trong wp-content/uploads/"
+
+msgid "Automatically add/remove PHP execution block in uploads/.htaccess."
+msgstr "Tự động thêm/gỡ rule chặn .php/.phtml/.phar trong uploads/.htaccess."
+
+msgid "Hide WP Version & Add Security Headers"
+msgstr "Ẩn phiên bản WordPress & Thêm Security Headers"
+
+msgid "Remove generator meta tag and add X-Frame-Options, X-Content-Type-Options."
+msgstr "Gỡ meta generator và thêm X-Frame-Options, X-Content-Type-Options."
+
+msgid "Enable Internal Security Activity Log"
+msgstr "Ghi nhật ký hoạt động bảo mật nội bộ"
+
+msgid "Record logins, failed logins, user creation, role changes, and plugin/theme switches."
+msgstr "Lưu lại lịch sử đăng nhập, thất bại, tạo/đổi quyền user, bật/tắt plugin."
+
+msgid "Scan Malware & Locked Files"
+msgstr "Quét mã độc & File bị khóa quyền"
+
+msgid "Scan malware signatures, scripts in uploads/cache, and chmod 0000 files."
+msgstr "Kiểm tra chữ ký mã độc, file trong uploads/cache, file chmod 0000."
+
+msgid "Check WordPress Core Integrity"
+msgstr "Kiểm tra toàn vẹn WordPress Core"
+
+msgid "Verify MD5 checksums against api.wordpress.org, Drop-ins & MU-Plugins."
+msgstr "Đối chiếu MD5 với api.wordpress.org, kiểm tra Drop-ins & MU-Plugins."
+
+msgid "Analyze Historical Anomalies"
+msgstr "Phân tích hành vi bất thường lịch sử"
+
+msgid "Audit Users, wp_options, WP-Cron, DB injections & Logs."
+msgstr "Quét Users, wp_options, WP-Cron, DB injections & Logs."
+
+msgid "Run Security Posture Audit"
+msgstr "Đánh giá cấu hình bảo mật"
+
+msgid "Compute overall security score and hardening recommendations."
+msgstr "Chấm điểm bảo mật tổng thể và đưa ra khuyến nghị."
+
+msgid "Reduce Core & Vendor False Positives"
+msgstr "Giảm cảnh báo giả trên Core & Vendor"
+
+msgid "Skip benign hex/long-line heuristics in sodium_compat, ID3, SimplePie, polyfill."
+msgstr "Bỏ qua các mẫu hex/dòng dài vô hại trong sodium_compat, ID3, SimplePie, polyfill."
+
+msgid "Save Settings"
+msgstr "Lưu cài đặt"
+
+msgid "Saving..."
+msgstr "Đang lưu..."
+
+msgid "Settings saved! Reloading if language changed..."
+msgstr "Đã lưu cài đặt thành công!"
+
+msgid "Error saving settings."
+msgstr "Lỗi khi lưu cài đặt."
+
+msgid " (Showing first 64KB)"
+msgstr " (Hiển thị 64KB đầu)"
+
+msgid "(Empty file)"
+msgstr "(File rỗng)"
+
+msgid "Could not read file."
+msgstr "Không thể đọc file."
+
+msgid "Move file \"{0}\" to Quarantine?"
+msgstr "Chuyển file \"{0}\" vào khu vực cách ly (Quarantine)?"
+
+msgid "File moved to quarantine."
+msgstr "Đã cách ly file thành công."
+
+msgid "Error quarantining file."
+msgstr "Lỗi khi cách ly file."
+
+msgid "Restore this file to its original location?"
+msgstr "Khôi phục file này về vị trí ban đầu?"
+
+msgid "Error restoring file."
+msgstr "Lỗi khi khôi phục file."
+
+msgid "Permanently delete this file from the server? This cannot be undone!"
+msgstr "Xóa vĩnh viễn file này khỏi server? Không thể hoàn tác!"
+
+msgid "Error deleting file."
+msgstr "Lỗi khi xóa file."
+
+msgid "Site Security & Historical Anomaly Scanner"
+msgstr "Site Security & Historical Anomaly Scanner"
+
+msgid "Scan malware, SiteGround-locked (non-executable) files, WordPress Core integrity, historical behavioral anomalies & full-site security."
+msgstr "Quét mã độc, file bị SiteGround khóa quyền (non-executable), toàn vẹn WordPress Core, lịch sử hành vi bất thường & bảo mật toàn site."
+
+msgid "Run Full Scan"
+msgstr "Quét toàn bộ hệ thống"
+
+msgid "Export JSON Report"
+msgstr "Xuất báo cáo JSON"
+
+msgid "Preparing..."
+msgstr "Đang chuẩn bị..."
+
+msgid "Critical Threats"
+msgstr "Nguy hiểm (Critical)"
+
+msgid "Locked Files (SiteGround)"
+msgstr "File bị khóa quyền (SiteGround)"
+
+msgid "Warnings / Core / DB"
+msgstr "Cảnh báo cao / Core / DB"
+
+msgid "Security Score"
+msgstr "Điểm bảo mật"
+
+msgid "Malware & File Anomalies"
+msgstr "Mã độc & File bất thường"
+
+msgid "Core Integrity & Drop-ins"
+msgstr "Toàn vẹn Core & Drop-ins"
+
+msgid "Historical Anomalies"
+msgstr "Hành vi bất thường (Lịch sử)"
+
+msgid "Security Audit"
+msgstr "Kiểm tra bảo mật"
+
+msgid "Hardening & Settings"
+msgstr "Bật/Tắt Bảo vệ & Cài đặt"
+
+msgid "Inspect File"
+msgstr "Xem nội dung file"
+
+msgid "File is unreadable (possibly locked by SiteGround)"
+msgstr "File không đọc được (có thể bị khóa quyền bởi SiteGround)"
+
+msgid "MD5 checksum does not match official WordPress %s"
+msgstr "Checksum MD5 không khớp với bản WordPress gốc %s"
+
+msgid "Could not fetch checksums from api.wordpress.org"
+msgstr "Không thể lấy checksum từ api.wordpress.org"
+
+msgid "File has non-executable / locked permissions (chmod %s) — strong sign of SiteGround malware quarantine."
+msgstr "File bị khóa quyền thực thi / không đọc được (chmod %s) — dấu hiệu SiteGround đã cách ly file nghi nhiễm mã độc."
+
+msgid "Executable file (%s) found inside uploads/cache/backup directory — highly suspicious."
+msgstr "File thực thi (%s) nằm trong thư mục uploads/cache/backup — cực kỳ bất thường."
+
+msgid "Hidden filename or suspicious double extension: "
+msgstr "Tên file ẩn hoặc giả mạo phần mở rộng kép: "
+
+msgid "Abnormally long PHP line (%d bytes) containing decode/obfuscation calls."
+msgstr "Dòng code PHP dài bất thường (%d bytes) chứa hàm giải mã/obfuscation."
+
+msgid "Administrator account \"%1$s\" (%2$s) was recently created within the last 30 days (%3$s)."
+msgstr "Tài khoản Administrator \"%1$s\" (%2$s) mới được tạo trong 30 ngày gần đây (%3$s)."
+
+msgid "DANGER: \"Anyone can register\" is enabled with Default Role set to Administrator!"
+msgstr "NGUY HIỂM: \"Anyone can register\" đang bật với Default Role là Administrator!"
+
+msgid "siteurl (%1$s) and home (%2$s) hosts do not match!"
+msgstr "siteurl (%1$s) và home (%2$s) không trùng khớp host!"
+
+msgid "Plugin is active in DB but missing on disk: "
+msgstr "Plugin đang active trong DB nhưng không tồn tại trên ổ đĩa: "
+
+msgid "Contains <script>/<iframe> tag or suspicious JS calls (eval/atob/fromCharCode/document.write)"
+msgstr "Chứa thẻ <script>/<iframe> hoặc hàm JS nghi vấn (eval/atob/fromCharCode/document.write)"
+
+msgid "Postmeta contains <script> or suspicious decode payload"
+msgstr "Postmeta chứa <script> hoặc payload giải mã nghi vấn"
+
+msgid "Comment contains <script> tag or XSS event handler"
+msgstr "Comment chứa thẻ <script> hoặc XSS handler"
+
+msgid "SiteGround Security log table (%s) not found."
+msgstr "Không tìm thấy bảng log của SiteGround Security (%s)."
+
+msgid "User \"%1$s\" (%2$s) logged in successfully"
+msgstr "User \"%1$s\" (%2$s) đăng nhập thành công"
+
+msgid "Failed login attempt for username \"%s\""
+msgstr "Đăng nhập thất bại với username \"%s\""
+
+msgid "New user account created: \"%s\""
+msgstr "Tài khoản mới được tạo: \"%s\""
+
+msgid "User \"%1$s\" role changed from [%2$s] to [%3$s]"
+msgstr "User \"%1$s\" đổi quyền từ [%2$s] sang [%3$s]"
+
+msgid "Activated plugin: "
+msgstr "Kích hoạt plugin: "
+
+msgid "Deactivated plugin: "
+msgstr "Tắt plugin: "
+
+msgid "Switched theme to: "
+msgstr "Đổi theme sang: "
+
+msgid "File not found: "
+msgstr "File không tồn tại: "
+
+msgid "Invalid file path."
+msgstr "Đường dẫn không hợp lệ."
+
+msgid "File is locked / unreadable (chmod 0000 / non-executable). Please inspect or quarantine via File Manager / SSH if needed."
+msgstr "File đang bị khóa quyền đọc (chmod 0000 / non-executable). Hãy kiểm tra hoặc cách ly qua File Manager / SSH nếu cần."
+
+msgid "Cannot directly quarantine core system file (%s). Please inspect and clean manually."
+msgstr "Không thể cách ly trực tiếp file hệ thống cốt lõi (%s). Hãy kiểm tra và làm sạch thủ công."
+
+msgid "Could not move file (check server directory permissions)."
+msgstr "Không thể di chuyển file (kiểm tra quyền thư mục trên server)."
+
+msgid "Quarantine item not found."
+msgstr "Không tìm thấy mục cách ly."
+
+msgid "Quarantined file no longer exists on disk."
+msgstr "File cách ly không còn tồn tại trên đĩa."
+
+msgid "Could not restore file to its original location."
+msgstr "Không thể khôi phục file về vị trí cũ."
+
+msgid "Could not permanently delete file."
+msgstr "Không thể xóa vĩnh viễn file."
+
+msgid "Disable Plugin/Theme File Editing in Admin (DISALLOW_FILE_EDIT)"
+msgstr "Chặn chỉnh sửa code Plugin/Theme trong Admin (DISALLOW_FILE_EDIT)"
+
+msgid "Enabled (wp-config.php)"
+msgstr "Đã bật (wp-config.php)"
+
+msgid "Enabled (via Security Scan)"
+msgstr "Đã bật (qua Security Scan)"
+
+msgid "Disabled"
+msgstr "Chưa bật"
+
+msgid "Enable \"Block Theme/Plugin editing in Admin\" in the Settings & Hardening tab or add define('DISALLOW_FILE_EDIT', true); to wp-config.php."
+msgstr "Bật công tắc \"Chặn sửa Theme/Plugin trong Admin\" ở tab Bật/Tắt Bảo vệ & Cài đặt hoặc thêm define('DISALLOW_FILE_EDIT', true); vào wp-config.php."
+
+msgid "Disable Debug Display on Production (WP_DEBUG_DISPLAY)"
+msgstr "Tắt hiển thị lỗi Debug trên Production (WP_DEBUG_DISPLAY)"
+
+msgid "Set WP_DEBUG_DISPLAY to false on production to avoid leaking server paths."
+msgstr "Trên môi trường production nên đặt WP_DEBUG_DISPLAY là false để tránh lộ đường dẫn server."
+
+msgid "Database Table Prefix"
+msgstr "Tiền tố bảng Database (Table Prefix)"
+
+msgid "Using default wp_ prefix. Consider a custom prefix to reduce automated SQL injection risk."
+msgstr "Đang dùng tiền tố mặc định wp_. Nên dùng tiền tố ngẫu nhiên để giảm rủi ro SQL Injection tự động."
+
+msgid "Using custom table prefix."
+msgstr "Đã dùng tiền tố tùy chỉnh."
+
+msgid "PHP Version"
+msgstr "Phiên bản PHP"
+
+msgid "PHP version is actively supported with security updates."
+msgstr "Phiên bản PHP đang được hỗ trợ bảo mật."
+
+msgid "Upgrade PHP to 8.1+ or 8.2/8.3 in SiteGround Site Tools."
+msgstr "Nên nâng cấp PHP lên 8.1+ hoặc 8.2/8.3 trên SiteGround Site Tools."
+
+msgid "HTTPS & FORCE_SSL_ADMIN"
+msgstr "Mã hóa HTTPS & FORCE_SSL_ADMIN"
+
+msgid "HTTPS active"
+msgstr "HTTPS đang bật"
+
+msgid "HTTP (or local)"
+msgstr "HTTP (hoặc local)"
+
+msgid "Ensure site-wide HTTPS and define('FORCE_SSL_ADMIN', true); on production."
+msgstr "Đảm bảo bật HTTPS toàn site và define('FORCE_SSL_ADMIN', true); trên production."
+
+msgid "Protected by uploads/.htaccess"
+msgstr "Đã có .htaccess chặn PHP"
+
+msgid "No PHP execution block in uploads/.htaccess"
+msgstr "Chưa có rule chặn PHP trong uploads/.htaccess"
+
+msgid "Enable \"Block PHP execution in wp-content/uploads/\" in Settings & Hardening to prevent webshell uploads."
+msgstr "Bật công tắc \"Chặn thực thi PHP trong wp-content/uploads/\" ở tab Bật/Tắt Bảo vệ & Cài đặt để ngăn webshell upload."
+
+msgid "ACTIVE"
+msgstr "ĐANG BẬT"
+
+msgid "inactive"
+msgstr "đang tắt"
+
+msgid "File Manager / Direct Code Editor Plugins (File Manager / WPide)"
+msgstr "Plugin quản lý file / chỉnh sửa code trực tiếp (File Manager / WPide)"
+
+msgid "None detected"
+msgstr "Không phát hiện"
+
+msgid "Remove plugins like WPide or File Manager if not strictly needed — they are prime targets for attackers."
+msgstr "Xóa các plugin như WPide / File Manager nếu không thực sự cần thiết — đây là mục tiêu hàng đầu để hacker sửa file PHP."
+
+msgid "Outdated Plugins/Themes & Inactive Plugins"
+msgstr "Plugin/Theme lỗi thời & Plugin không sử dụng"
+
+msgid "%1$d plugins need update, %2$d themes need update, %3$d inactive plugins"
+msgstr "%1$d plugin cần cập nhật, %2$d theme cần cập nhật, %3$d plugin đang tắt"
+
+msgid "Update all plugins/themes to the latest versions and delete unused plugins/themes."
+msgstr "Cập nhật toàn bộ plugin/theme lên bản mới nhất và xóa bỏ hoàn toàn các plugin/theme không còn dùng."
+
+msgid "XML-RPC Status (xmlrpc.php)"
+msgstr "Trạng thái XML-RPC (xmlrpc.php)"
+
+msgid "Blocked by Security Scan"
+msgstr "Đã chặn bởi Security Scan"
+
+msgid "xmlrpc.php exists (not blocked)"
+msgstr "File xmlrpc.php tồn tại (chưa chặn)"
+
+msgid "Not present"
+msgstr "Không tồn tại"
+
+msgid "Enable \"Disable XML-RPC\" in Settings & Hardening if you do not use Jetpack or the WordPress mobile app."
+msgstr "Bật công tắc \"Tắt XML-RPC\" ở tab Bật/Tắt Bảo vệ & Cài đặt nếu không dùng Jetpack hoặc app mobile WordPress."
+
+msgid "wp-config.php File Permissions"
+msgstr "Quyền truy cập file wp-config.php"
+
+msgid "Recommended chmod 0440, 0600, or 0644 for wp-config.php on Linux hosting."
+msgstr "Khuyến nghị đặt chmod 0440, 0600 hoặc 0644 cho wp-config.php trên hosting Linux."
+

@@ -1,0 +1,537 @@
+(function ($) {
+	'use strict';
+
+	let currentReport = VSS_DATA.lastReport || null;
+	let quarantineList = VSS_DATA.quarantine || [];
+	let currentSettings = VSS_DATA.settings || {};
+	const I18N = VSS_DATA.i18n || {};
+
+	function t(key, ...args) {
+		let str = I18N[key] !== undefined ? I18N[key] : key;
+		args.forEach((arg, idx) => {
+			str = str.replace('{' + idx + '}', esc(arg));
+		});
+		return str;
+	}
+
+	function tHtml(key, ...args) {
+		let str = I18N[key] !== undefined ? I18N[key] : key;
+		args.forEach((arg, idx) => {
+			str = str.replace('{' + idx + '}', esc(arg));
+		});
+		return str;
+	}
+
+	function esc(str) {
+		if (str === null || str === undefined) return '';
+		return String(str)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#039;');
+	}
+
+	function setProgress(pct, label) {
+		$('#vss-progress-box').show();
+		$('#vss-progress-bar').css('width', Math.min(100, Math.max(0, pct)) + '%');
+		$('#vss-progress-pct').text(Math.round(pct) + '%');
+		$('#vss-progress-label').text(label);
+	}
+
+	function ajaxCall(action, data) {
+		return $.post(VSS_DATA.ajaxUrl, $.extend({ action: action, nonce: VSS_DATA.nonce }, data || {}));
+	}
+
+	async function runFullScan() {
+		const $btn = $('#vss-start-scan');
+		$btn.prop('disabled', true);
+
+		const report = {
+			files: { total: 0, findings: [], locked: [], recent: [] },
+			core: null,
+			forensics: null,
+			audit: null,
+		};
+
+		try {
+			let totalFiles = 0;
+
+			if (currentSettings.scan_malware !== false) {
+				setProgress(5, t('prep_files'));
+				const prep = await ajaxCall('vss_run_stage', { stage: 'prepare_files' });
+				totalFiles = prep.data.total_files || 0;
+				report.files.total = totalFiles;
+
+				let offset = 0;
+				const limit = 250;
+				let done = false;
+
+				while (!done) {
+					const batch = await ajaxCall('vss_scan_files_batch', { offset: offset, limit: limit });
+					const d = batch.data;
+					if (d.findings && d.findings.length) report.files.findings.push(...d.findings);
+					if (d.locked && d.locked.length) report.files.locked.push(...d.locked);
+					if (d.recent && d.recent.length) report.files.recent.push(...d.recent);
+
+					offset = d.processed;
+					done = !!d.done;
+					const filePct = totalFiles > 0 ? (offset / totalFiles) * 55 : 55;
+					setProgress(5 + filePct, t('scanning_files', offset, totalFiles));
+				}
+
+				report.files.recent.sort((a, b) => a.age_days - b.age_days);
+				report.files.recent = report.files.recent.slice(0, 120);
+			}
+
+			if (currentSettings.scan_core !== false) {
+				setProgress(65, t('scanning_core'));
+				const coreRes = await ajaxCall('vss_run_stage', { stage: 'core_integrity' });
+				report.core = coreRes.data;
+			}
+
+			if (currentSettings.scan_forensics !== false) {
+				setProgress(80, t('scanning_forensics'));
+				const forRes = await ajaxCall('vss_run_stage', { stage: 'forensics' });
+				report.forensics = forRes.data;
+			}
+
+			if (currentSettings.scan_audit !== false) {
+				setProgress(92, t('scanning_audit'));
+				const auditRes = await ajaxCall('vss_run_stage', { stage: 'security_audit' });
+				report.audit = auditRes.data;
+			}
+
+			setProgress(98, t('saving_report'));
+			const saved = await ajaxCall('vss_save_report', { report: JSON.stringify(report) });
+			report.scanned_at = saved.data.scanned_at;
+
+			currentReport = report;
+			renderAll();
+			setProgress(100, t('scan_done', totalFiles, report.scanned_at));
+		} catch (err) {
+			console.error(err);
+			setProgress(100, t('scan_error'));
+		} finally {
+			$btn.prop('disabled', false);
+		}
+	}
+
+	function renderAll() {
+		renderQuarantine();
+		renderSettingsTab();
+		if (!currentReport) {
+			$('#tab-malware').html(`<div class="vss-empty">${tHtml('no_data')}</div>`);
+			return;
+		}
+
+		$('#vss-export-btn').show();
+
+		const findings = currentReport.files.findings || [];
+		const locked = currentReport.files.locked || [];
+		const core = currentReport.core || {};
+		const forensics = currentReport.forensics || {};
+		const audit = currentReport.audit || {};
+
+		const critCount = findings.filter(f => f.severity === 'critical').length;
+		const warnCount =
+			findings.filter(f => f.severity !== 'critical').length +
+			(core.modified_core ? core.modified_core.length : 0) +
+			(core.unknown_core ? core.unknown_core.length : 0) +
+			(forensics.db_injections ? forensics.db_injections.length : 0) +
+			(forensics.users && forensics.users.anomalies ? forensics.users.anomalies.length : 0);
+
+		$('#vss-cnt-critical').text(critCount);
+		$('#vss-cnt-locked').text(locked.length);
+		$('#vss-cnt-warnings').text(warnCount);
+
+		const score = audit.score !== undefined ? parseInt(audit.score, 10) : null;
+		$('#vss-security-score').text(score !== null ? score + '/100' : '—');
+		if (score !== null) {
+			const circ = 113.1;
+			const offset = circ - (circ * Math.max(0, Math.min(100, score))) / 100;
+			const ringColor = score >= 80 ? '#16a34a' : (score >= 50 ? '#d97706' : '#dc2626');
+			$('#vss-score-arc').css({ 'stroke-dashoffset': offset, stroke: ringColor });
+		}
+
+		const $dot = $('#vss-global-dot');
+		$dot.removeClass('vss-dot-neutral vss-dot-ok vss-dot-warn vss-dot-danger');
+		if (critCount > 0 || locked.length > 0) {
+			$dot.addClass('vss-dot-danger');
+		} else if (warnCount > 0) {
+			$dot.addClass('vss-dot-warn');
+		} else {
+			$dot.addClass('vss-dot-ok');
+		}
+
+		renderMalwareTab();
+		renderCoreTab();
+		renderForensicsTab();
+		renderAuditTab();
+	}
+
+	function renderMalwareTab() {
+		const findings = currentReport.files.findings || [];
+		const recent = currentReport.files.recent || [];
+		let html = '';
+
+		html += `<div class="vss-section-title">${t('malware_sec_title', findings.length)}</div>`;
+		if (!findings.length) {
+			html += `<div class="vss-empty">${esc(t('no_malware'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_severity'))}</th><th>${esc(t('th_file'))}</th><th>${esc(t('th_details'))}</th><th>${esc(t('th_perms_mtime'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
+			findings.forEach(f => {
+				html += `<tr>
+					<td><span class="vss-badge vss-badge-${esc(f.severity)}">${esc(f.severity)}</span></td>
+					<td><strong>${esc(f.file)}</strong>${f.line ? ' (' + esc(t('line')) + ' ' + esc(f.line) + ')' : ''}</td>
+					<td>${esc(f.message)}${f.snippet ? '<code class="vss-snippet">' + esc(f.snippet) + '</code>' : ''}</td>
+					<td>chmod: <code>${esc(f.perms)}</code><br><small>${esc(f.mtime)}</small></td>
+					<td>
+						<button class="button button-small vss-btn-inspect" data-file="${esc(f.file)}">${esc(t('inspect_code'))}</button>
+						<button class="button button-small vss-btn-quarantine" data-file="${esc(f.file)}">${esc(t('quarantine'))}</button>
+					</td>
+				</tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		html += `<div class="vss-section-title">${t('recent_sec_title', recent.length)}</div>`;
+		if (!recent.length) {
+			html += `<div class="vss-empty">${esc(t('no_recent'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_file'))}</th><th>${esc(t('th_age'))}</th><th>${esc(t('th_mtime'))}</th><th>${esc(t('th_ctime'))}</th><th>${esc(t('th_perms'))}</th><th>${esc(t('th_view'))}</th></tr></thead><tbody>`;
+			recent.forEach(r => {
+				html += `<tr>
+					<td>${esc(r.file)}</td>
+					<td>${r.within7d ? '<span class="vss-badge vss-badge-high">' + esc(r.age_days) + 'd</span>' : esc(r.age_days) + 'd'}</td>
+					<td>${esc(r.mtime)}</td>
+					<td>${esc(r.ctime)}</td>
+					<td><code>${esc(r.perms)}</code></td>
+					<td><button class="button button-small vss-btn-inspect" data-file="${esc(r.file)}">${esc(t('th_view'))}</button></td>
+				</tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		$('#tab-malware').html(html);
+	}
+
+	function renderCoreTab() {
+		const c = currentReport.core || {};
+		let html = `<p>${tHtml('wp_version_line', c.wp_version, c.locale, c.api_status)}</p>`;
+
+		const mod = c.modified_core || [];
+		html += `<div class="vss-section-title">${t('mod_core_title', mod.length)}</div>`;
+		if (!mod.length) {
+			html += `<div class="vss-empty">${esc(t('no_mod_core'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_file'))}</th><th>${esc(t('th_reason'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
+			mod.forEach(m => {
+				html += `<tr><td><strong>${esc(m.file)}</strong></td><td>${esc(m.reason)}</td><td><button class="button button-small vss-btn-inspect" data-file="${esc(m.file)}">${esc(t('inspect_code'))}</button></td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		const unk = c.unknown_core || [];
+		html += `<div class="vss-section-title">${t('unk_core_title', unk.length)}</div>`;
+		if (!unk.length) {
+			html += `<div class="vss-empty">${esc(t('no_unk_core'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_file'))}</th><th>${esc(t('th_mtime'))}</th><th>${esc(t('th_size'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
+			unk.forEach(u => {
+				html += `<tr><td><strong>${esc(u.file)}</strong></td><td>${esc(u.mtime)}</td><td>${esc(u.size)} B</td><td><button class="button button-small vss-btn-inspect" data-file="${esc(u.file)}">${esc(t('th_view'))}</button> <button class="button button-small vss-btn-quarantine" data-file="${esc(u.file)}">${esc(t('quarantine'))}</button></td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		const dropins = c.dropins || [];
+		const mu = c.mu_plugins || [];
+		html += `<div class="vss-section-title">${t('dropins_mu_title', dropins.length, mu.length)}</div>`;
+		if (!dropins.length && !mu.length) {
+			html += `<div class="vss-empty">${esc(t('no_dropins_mu'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_type'))}</th><th>${esc(t('th_file'))}</th><th>${esc(t('th_mtime'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
+			dropins.forEach(d => {
+				html += `<tr><td>Drop-in</td><td>${esc(d.file)}</td><td>${esc(d.mtime)}</td><td><button class="button button-small vss-btn-inspect" data-file="${esc(d.file)}">${esc(t('th_view'))}</button></td></tr>`;
+			});
+			mu.forEach(m => {
+				html += `<tr><td>MU-Plugin</td><td>${esc(m.file)}</td><td>${esc(m.mtime)}</td><td>${m.type === 'file' ? '<button class="button button-small vss-btn-inspect" data-file="' + esc(m.file) + '">' + esc(t('th_view')) + '</button>' : esc(t('folder'))}</td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		$('#tab-core').html(html);
+	}
+
+	function renderForensicsTab() {
+		const f = currentReport.forensics || {};
+		const users = f.users || {};
+		const options = f.options || {};
+		const cron = f.cron || {};
+		const dbInj = f.db_injections || [];
+		const sgs = f.sgs_logs || {};
+		const diskLogs = f.disk_logs || [];
+
+		let html = '';
+
+		html += `<div class="vss-section-title">${t('users_sec_title', (users.privileged_users || []).length)}</div>`;
+		if (users.anomalies && users.anomalies.length) {
+			users.anomalies.forEach(a => {
+				html += `<div class="notice notice-error inline"><p>${esc(a)}</p></div>`;
+			});
+		}
+		html += `<table class="widefat striped"><thead><tr><th>ID</th><th>${esc(t('th_username'))}</th><th>${esc(t('th_email'))}</th><th>${esc(t('th_roles'))}</th><th>${esc(t('th_registered'))}</th><th>${esc(t('th_sessions'))}</th></tr></thead><tbody>`;
+		(users.privileged_users || []).forEach(u => {
+			html += `<tr><td>${esc(u.id)}</td><td><strong>${esc(u.login)}</strong></td><td>${esc(u.email)}</td><td>${esc(u.roles)}</td><td>${esc(u.registered)} ${u.is_recent ? '<span class="vss-badge vss-badge-high">' + esc(t('badge_new')) + '</span>' : ''}</td><td>${esc(u.sessions)}</td></tr>`;
+		});
+		html += '</tbody></table>';
+
+		html += `<div class="vss-section-title">${t('options_cron_title')}</div>`;
+		html += `<p>SiteURL: <code>${esc(options.siteurl)}</code> | Home: <code>${esc(options.home)}</code> | Admin Email: <code>${esc(options.admin_email)}</code></p>`;
+		if (options.anomalies && options.anomalies.length) {
+			options.anomalies.forEach(a => {
+				html += `<div class="notice notice-warning inline"><p>${esc(a)}</p></div>`;
+			});
+		}
+		const suspCron = cron.suspicious || [];
+		html += `<p>${tHtml('cron_summary', cron.total_hooks, suspCron.length)}</p>`;
+		if (suspCron.length) {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_cron_hook'))}</th><th>${esc(t('th_next_run'))}</th></tr></thead><tbody>`;
+			suspCron.forEach(c => {
+				html += `<tr><td><code>${esc(c.hook)}</code></td><td>${esc(c.next_run)}</td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		html += `<div class="vss-section-title">${t('db_inj_title', dbInj.length)}</div>`;
+		if (!dbInj.length) {
+			html += `<div class="vss-empty">${tHtml('no_db_inj')}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_table'))}</th><th>ID</th><th>${esc(t('th_type'))}</th><th>${esc(t('th_title'))}</th><th>${esc(t('th_reason'))}</th></tr></thead><tbody>`;
+			dbInj.forEach(d => {
+				html += `<tr><td><code>${esc(d.table)}</code></td><td>${esc(d.id)}</td><td>${esc(d.type)}</td><td>${esc(d.title)}</td><td>${esc(d.reason)}</td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		html += `<div class="vss-section-title">${t('sgs_logs_title')}</div>`;
+		if (!sgs.available) {
+			html += `<div class="vss-empty">${esc(sgs.message)}</div>`;
+		} else {
+			html += `<p>${tHtml('sgs_summary', sgs.total_events, sgs.earliest, sgs.latest)}</p>`;
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_time_utc'))}</th><th>IP</th><th>Code</th><th>Action</th><th>${esc(t('th_desc'))}</th></tr></thead><tbody>`;
+			(sgs.recent_events || []).slice(0, 30).forEach(ev => {
+				const dt = ev.ts ? new Date(parseInt(ev.ts, 10) * 1000).toISOString().replace('T', ' ').slice(0, 19) : '';
+				html += `<tr><td>${esc(dt)}</td><td><code>${esc(ev.ip || '')}</code></td><td>${esc(ev.code)}</td><td>${esc(ev.action)}</td><td>${esc(ev.description)}</td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		const vssLogs = f.vss_logs || [];
+		html += `<div class="vss-section-title">${t('vss_logs_title', vssLogs.length)}</div>`;
+		if (!vssLogs.length) {
+			html += `<div class="vss-empty">${esc(t('no_vss_logs'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_time_utc'))}</th><th>${esc(t('th_type'))}</th><th>IP</th><th>${esc(t('th_details'))}</th></tr></thead><tbody>`;
+			vssLogs.slice(0, 50).forEach(ev => {
+				html += `<tr><td>${esc(ev.time)}</td><td><code>${esc(ev.type)}</code></td><td><code>${esc(ev.ip)}</code></td><td>${esc(ev.detail)}</td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
+		if (diskLogs.length) {
+			html += `<div class="vss-section-title">${esc(t('disk_logs_title'))}</div>`;
+			diskLogs.forEach(l => {
+				html += `<p><strong>${esc(l.file)}</strong> (${esc(l.size_bytes)} bytes, ${esc(l.mtime)})</p>`;
+				html += `<pre class="vss-snippet">${esc((l.tail_lines || []).join('\n'))}</pre>`;
+			});
+		}
+
+		$('#tab-forensics').html(html);
+	}
+
+	function renderAuditTab() {
+		const a = currentReport.audit || {};
+		const checks = a.checks || [];
+		let html = `<p>${tHtml('audit_score_line', a.score)}</p>`;
+		html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_status'))}</th><th>${esc(t('th_check'))}</th><th>${esc(t('th_current'))}</th><th>${esc(t('th_recommendation'))}</th></tr></thead><tbody>`;
+		checks.forEach(c => {
+			html += `<tr>
+				<td><span class="vss-badge vss-badge-${esc(c.status)}">${esc(c.status)}</span></td>
+				<td><strong>${esc(c.title)}</strong></td>
+				<td><code>${esc(c.current)}</code></td>
+				<td>${esc(c.recommendation)}</td>
+			</tr>`;
+		});
+		html += '</tbody></table>';
+		$('#tab-audit').html(html);
+	}
+
+	function renderQuarantine() {
+		let html = `<div class="vss-section-title">${t('quarantine_title', quarantineList.length)}</div>`;
+		if (!quarantineList.length) {
+			html += `<div class="vss-empty">${esc(t('no_quarantine'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_orig_path'))}</th><th>${esc(t('th_orig_perms'))}</th><th>${esc(t('th_quarantined_at'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
+			quarantineList.forEach(q => {
+				html += `<tr>
+					<td><code>${esc(q.original_rel)}</code></td>
+					<td><code>${esc(q.original_perms)}</code></td>
+					<td>${esc(q.quarantined_at)}</td>
+					<td>
+						<button class="button button-small vss-btn-restore" data-id="${esc(q.id)}">${esc(t('restore'))}</button>
+						<button class="button button-small button-link-delete vss-btn-delete-q" data-id="${esc(q.id)}">${esc(t('delete_forever'))}</button>
+					</td>
+				</tr>`;
+			});
+			html += '</tbody></table>';
+		}
+		$('#tab-quarantine').html(html);
+	}
+
+	function toggleRow(key, titleKey, descKey) {
+		const checked = currentSettings[key] ? 'checked' : '';
+		return `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t(titleKey))}</strong>
+				<span class="vss-toggle-desc">${esc(t(descKey))}</span>
+			</div>
+			<label class="vss-switch">
+				<input type="checkbox" class="vss-setting-toggle" data-key="${esc(key)}" ${checked}>
+				<span class="vss-slider"></span>
+			</label>
+		</div>`;
+	}
+
+	function renderSettingsTab() {
+		const curLang = currentSettings.ui_language || 'auto';
+		let html = '<div class="vss-settings-grid">';
+
+		html += `<div class="vss-setting-group"><h3>${esc(t('grp_hardening'))}</h3>`;
+		html += toggleRow('block_file_edit', 't_block_file_edit', 'd_block_file_edit');
+		html += toggleRow('disable_xmlrpc', 't_disable_xmlrpc', 'd_disable_xmlrpc');
+		html += toggleRow('block_rest_users', 't_block_rest_users', 'd_block_rest_users');
+		html += toggleRow('block_author_enum', 't_block_author_enum', 'd_block_author_enum');
+		html += toggleRow('protect_uploads_htaccess', 't_protect_uploads', 'd_protect_uploads');
+		html += toggleRow('hide_wp_version_headers', 't_hide_wp_headers', 'd_hide_wp_headers');
+		html += toggleRow('enable_activity_log', 't_enable_act_log', 'd_enable_act_log');
+		html += '</div>';
+
+		html += `<div class="vss-setting-group"><h3>${esc(t('grp_scan_scope'))}</h3>`;
+		html += toggleRow('scan_malware', 't_scan_malware', 'd_scan_malware');
+		html += toggleRow('scan_core', 't_scan_core', 'd_scan_core');
+		html += toggleRow('scan_forensics', 't_scan_forensics', 'd_scan_forensics');
+		html += toggleRow('scan_audit', 't_scan_audit', 'd_scan_audit');
+		html += toggleRow('reduce_false_positives', 't_reduce_fp', 'd_reduce_fp');
+
+		html += `<h3 style="margin-top:18px;">${esc(t('grp_language'))}</h3>`;
+		html += `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t('lang_label'))}</strong>
+				<span class="vss-toggle-desc">${esc(t('lang_desc'))}</span>
+			</div>
+			<select id="vss-ui-language">
+				<option value="auto" ${curLang === 'auto' ? 'selected' : ''}>${esc(t('lang_auto'))}</option>
+				<option value="en_US" ${curLang === 'en_US' ? 'selected' : ''}>English</option>
+				<option value="vi" ${curLang === 'vi' ? 'selected' : ''}>Tiếng Việt</option>
+			</select>
+		</div>`;
+		html += '</div>';
+
+		html += '</div>';
+		html += `<p style="margin-top:20px;"><button type="button" id="vss-save-settings" class="vss-btn vss-btn-primary">${esc(t('save_settings'))}</button> <span id="vss-settings-status" style="margin-left:12px;font-size:13px;"></span></p>`;
+
+		$('#tab-settings').html(html);
+	}
+
+	$(document).ready(function () {
+		renderAll();
+
+		$('.vss-tabs .vss-tab').on('click', function (e) {
+			e.preventDefault();
+			const target = $(this).data('tab');
+			$('.vss-tabs .vss-tab').removeClass('is-active');
+			$(this).addClass('is-active');
+			$('.vss-tab-panel').removeClass('active');
+			$('#' + target).addClass('active');
+		});
+
+		$('#vss-start-scan').on('click', runFullScan);
+
+		$(document).on('click', '#vss-save-settings', async function () {
+			const prevLang = currentSettings.ui_language || 'auto';
+			const updated = {};
+			$('.vss-setting-toggle').each(function () {
+				updated[$(this).data('key')] = $(this).is(':checked');
+			});
+			updated.ui_language = $('#vss-ui-language').val() || 'auto';
+			const $status = $('#vss-settings-status');
+			$status.text(t('saving'));
+			try {
+				const res = await ajaxCall('vss_save_settings', { settings: JSON.stringify(updated) });
+				currentSettings = res.data.settings || updated;
+				$status.text(t('saved_ok')).css('color', '#007017');
+				if (currentSettings.ui_language !== prevLang) {
+					setTimeout(() => window.location.reload(), 400);
+				}
+			} catch (err) {
+				$status.text(t('save_err')).css('color', '#b32d2e');
+			}
+		});
+
+		$(document).on('click', '.vss-btn-inspect', async function () {
+			const file = $(this).data('file');
+			try {
+				const res = await ajaxCall('vss_inspect_file', { file: file });
+				$('#vss-modal-title').text(file + (res.data.truncated ? t('truncated_note') : ''));
+				$('#vss-modal-code').text(res.data.content || t('empty_file'));
+				$('#vss-modal').fadeIn(120);
+			} catch (err) {
+				alert(err.responseJSON && err.responseJSON.data ? err.responseJSON.data.message : t('read_err'));
+			}
+		});
+
+		$(document).on('click', '.vss-btn-quarantine', async function () {
+			const file = $(this).data('file');
+			if (!confirm(t('confirm_quarantine', file))) return;
+			try {
+				const res = await ajaxCall('vss_quarantine_file', { file: file });
+				quarantineList = res.data.quarantine || [];
+				renderQuarantine();
+				alert(t('quarantine_ok'));
+			} catch (err) {
+				alert(err.responseJSON && err.responseJSON.data ? err.responseJSON.data.message : t('quarantine_err'));
+			}
+		});
+
+		$(document).on('click', '.vss-btn-restore', async function () {
+			const id = $(this).data('id');
+			if (!confirm(t('confirm_restore'))) return;
+			try {
+				const res = await ajaxCall('vss_restore_file', { id: id });
+				quarantineList = res.data.quarantine || [];
+				renderQuarantine();
+			} catch (err) {
+				alert(t('restore_err'));
+			}
+		});
+
+		$(document).on('click', '.vss-btn-delete-q', async function () {
+			const id = $(this).data('id');
+			if (!confirm(t('confirm_delete'))) return;
+			try {
+				const res = await ajaxCall('vss_delete_quarantined', { id: id });
+				quarantineList = res.data.quarantine || [];
+				renderQuarantine();
+			} catch (err) {
+				alert(t('delete_err'));
+			}
+		});
+
+		$('.vss-modal-close, #vss-modal').on('click', function (e) {
+			if (e.target === this) {
+				$('#vss-modal').fadeOut(120);
+			}
+		});
+	});
+})(jQuery);
