@@ -20,6 +20,10 @@ class VSS_Admin {
 		add_action( 'wp_ajax_vss_delete_quarantined', array( $this, 'ajax_delete_quarantined' ) );
 		add_action( 'wp_ajax_vss_export_report', array( $this, 'ajax_export_report' ) );
 		add_action( 'wp_ajax_vss_save_settings', array( $this, 'ajax_save_settings' ) );
+		add_action( 'wp_ajax_vss_get_db_stats', array( $this, 'ajax_get_db_stats' ) );
+		add_action( 'wp_ajax_vss_optimize_db', array( $this, 'ajax_optimize_db' ) );
+		add_action( 'wp_ajax_vss_capture_fim', array( $this, 'ajax_capture_fim' ) );
+		add_action( 'wp_ajax_vss_inspect_db_row', array( $this, 'ajax_inspect_db_row' ) );
 	}
 
 	public function register_menu() {
@@ -52,6 +56,7 @@ class VSS_Admin {
 				'lastReport'  => is_array( $last_report ) ? $last_report : null,
 				'quarantine'  => VSS_Quarantine::get_all(),
 				'settings'    => VSS_Hardening::get_settings(),
+				'dbStats'     => VSS_Forensics::get_db_optimize_stats(),
 				'i18n'        => self::get_js_i18n(),
 			)
 		);
@@ -136,8 +141,29 @@ class VSS_Admin {
 			'lang_label'           => __( 'Interface Language', 'vss-security-scan' ),
 			'lang_desc'            => __( 'Choose the display language for this plugin (reload page after saving).', 'vss-security-scan' ),
 			'lang_auto'            => __( 'Auto (Follow WordPress Site Language)', 'vss-security-scan' ),
-			't_block_file_edit'    => __( 'Block Theme/Plugin editing in Admin (DISALLOW_FILE_EDIT)', 'vss-security-scan' ),
+			't_protect_self'       => __( 'Lock Security Scan Plugin (Prevent Deactivate/Delete)', 'vss-security-scan' ),
+			'd_protect_self'       => __( 'Hide Deactivate/Delete links for non-owner accounts so clients cannot disable protection.', 'vss-security-scan' ),
+			'owner_email_label'    => __( 'Owner Email (Allowed to Deactivate)', 'vss-security-scan' ),
+			'owner_email_desc'     => __( 'Only this user email can deactivate/delete this plugin (leave blank to lock for all).', 'vss-security-scan' ),
+			'captcha_prov_label'   => __( 'Login CAPTCHA Protection', 'vss-security-scan' ),
+			'captcha_prov_desc'    => __( 'Require Cloudflare Turnstile or Google reCAPTCHA v2 on wp-login.php.', 'vss-security-scan' ),
+			'captcha_none'         => __( 'Disabled', 'vss-security-scan' ),
+			'captcha_site_key'     => __( 'CAPTCHA Site Key', 'vss-security-scan' ),
+			'captcha_secret_key'   => __( 'CAPTCHA Secret Key', 'vss-security-scan' ),
 			'd_block_file_edit'    => __( 'Immediately lock direct code editing in WP Admin.', 'vss-security-scan' ),
+			't_block_plugin_mods'  => __( 'Lock Plugin & Theme Install/Update/Delete in Admin', 'vss-security-scan' ),
+			'd_block_plugin_mods'  => __( 'Prevent clients or compromised admins from installing unknown plugins or modifying themes.', 'vss-security-scan' ),
+			't_login_rate_limit'   => __( 'Login Brute-Force Protection (5 attempts / 15m)', 'vss-security-scan' ),
+			'd_login_rate_limit'   => __( 'Temporarily lock out IP addresses after 5 consecutive failed login attempts.', 'vss-security-scan' ),
+			't_scheduled_scan'     => __( 'Daily Automated Security Scan & Email Alert', 'vss-security-scan' ),
+			'd_scheduled_scan'     => __( 'Automatically check FIM baseline, new admins, and DB injections daily via WP-Cron.', 'vss-security-scan' ),
+			'alert_email_label'    => __( 'Alert Email Address', 'vss-security-scan' ),
+			'alert_email_desc'     => __( 'Leave blank to use the WordPress Admin Email.', 'vss-security-scan' ),
+			'btn_capture_fim'      => __( 'Save Clean File Baseline (FIM)', 'vss-security-scan' ),
+			'fim_captured_ok'      => __( 'Clean baseline saved ({0} files) at {1}', 'vss-security-scan' ),
+			'fim_title'            => __( 'Critical File Integrity Baseline (FIM)', 'vss-security-scan' ),
+			'fim_no_baseline'      => __( 'No baseline saved yet. Click "Save Clean File Baseline (FIM)" in Hardening & Settings.', 'vss-security-scan' ),
+			'fim_all_clean'        => __( 'All monitored critical files match clean baseline ({0}).', 'vss-security-scan' ),
 			't_disable_xmlrpc'     => __( 'Disable XML-RPC (xmlrpc.php)', 'vss-security-scan' ),
 			'd_disable_xmlrpc'     => __( 'Block brute-force and pingback DDoS via xmlrpc.php.', 'vss-security-scan' ),
 			't_block_rest_users'   => __( 'Block REST API User Enumeration', 'vss-security-scan' ),
@@ -150,6 +176,10 @@ class VSS_Admin {
 			'd_hide_wp_headers'    => __( 'Remove generator meta tag and add X-Frame-Options, X-Content-Type-Options.', 'vss-security-scan' ),
 			't_enable_act_log'     => __( 'Enable Internal Security Activity Log', 'vss-security-scan' ),
 			'd_enable_act_log'     => __( 'Record logins, failed logins, user creation, role changes, and plugin/theme switches.', 'vss-security-scan' ),
+			't_hide_updates'       => __( 'Hide Plugin, Theme & Core Update Notices', 'vss-security-scan' ),
+			'd_hide_updates'       => __( 'Suppress update badges, update-core submenu, and WordPress update nags in WP Admin.', 'vss-security-scan' ),
+			't_hide_admin_nags'    => __( 'Hide Miscellaneous Admin Notices & Upsells', 'vss-security-scan' ),
+			'd_hide_admin_nags'    => __( 'Hide third-party plugin promo banners, review nags, and non-error admin notices.', 'vss-security-scan' ),
 			't_scan_malware'       => __( 'Scan Malware & Locked Files', 'vss-security-scan' ),
 			'd_scan_malware'       => __( 'Scan malware signatures, scripts in uploads/cache, and chmod 0000 files.', 'vss-security-scan' ),
 			't_scan_core'          => __( 'Check WordPress Core Integrity', 'vss-security-scan' ),
@@ -174,6 +204,23 @@ class VSS_Admin {
 			'restore_err'          => __( 'Error restoring file.', 'vss-security-scan' ),
 			'confirm_delete'       => __( 'Permanently delete this file from the server? This cannot be undone!', 'vss-security-scan' ),
 			'delete_err'           => __( 'Error deleting file.', 'vss-security-scan' ),
+			'db_opt_title'         => __( 'Database Cleanup & Optimization', 'vss-security-scan' ),
+			'db_opt_desc'          => __( 'Remove unused revisions, auto-drafts, trashed items, expired transients, orphaned metadata, and optimize all database tables.', 'vss-security-scan' ),
+			'db_total_size'        => __( 'Total DB Size', 'vss-security-scan' ),
+			'db_overhead'          => __( 'Reclaimable Overhead', 'vss-security-scan' ),
+			'db_tables'            => __( 'Total Tables', 'vss-security-scan' ),
+			'opt_revisions'        => __( 'Post Revisions', 'vss-security-scan' ),
+			'opt_auto_drafts'      => __( 'Auto-Drafts', 'vss-security-scan' ),
+			'opt_trashed_posts'    => __( 'Trashed Posts', 'vss-security-scan' ),
+			'opt_spam_comments'    => __( 'Spam & Trashed Comments', 'vss-security-scan' ),
+			'opt_transients'       => __( 'Expired Transients', 'vss-security-scan' ),
+			'opt_orphan_meta'      => __( 'Orphaned Postmeta', 'vss-security-scan' ),
+			'opt_tables'           => __( 'Run OPTIMIZE TABLE on all tables', 'vss-security-scan' ),
+			'btn_optimize_db'      => __( 'Optimize Database Now', 'vss-security-scan' ),
+			'btn_refresh_stats'    => __( 'Refresh Stats', 'vss-security-scan' ),
+			'optimizing_db'        => __( 'Optimizing database...', 'vss-security-scan' ),
+			'optimize_done'        => __( 'Optimization complete! Optimized {0} tables.', 'vss-security-scan' ),
+			'optimize_err'         => __( 'Error optimizing database.', 'vss-security-scan' ),
 		);
 	}
 
@@ -288,6 +335,38 @@ class VSS_Admin {
 		wp_send_json_success( array( 'settings' => $saved ) );
 	}
 
+	public function ajax_get_db_stats() {
+		$this->verify_ajax_access();
+		wp_send_json_success( VSS_Forensics::get_db_optimize_stats() );
+	}
+
+	public function ajax_optimize_db() {
+		$this->verify_ajax_access();
+		$raw     = isset( $_POST['tasks'] ) ? wp_unslash( $_POST['tasks'] ) : '';
+		$decoded = json_decode( $raw, true );
+		if ( ! is_array( $decoded ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid optimization tasks.' ), 400 );
+		}
+		wp_send_json_success( VSS_Forensics::optimize_db( $decoded ) );
+	}
+
+	public function ajax_capture_fim() {
+		$this->verify_ajax_access();
+		wp_send_json_success( VSS_Core_Integrity::capture_fim_baseline() );
+	}
+
+	public function ajax_inspect_db_row() {
+		$this->verify_ajax_access();
+		$table = isset( $_POST['table'] ) ? sanitize_text_field( wp_unslash( $_POST['table'] ) ) : '';
+		$id    = isset( $_POST['id'] ) ? (int) $_POST['id'] : 0;
+		$title = isset( $_POST['title'] ) ? wp_unslash( $_POST['title'] ) : '';
+		$res   = VSS_Forensics::inspect_db_row( $table, $id, $title );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( $res );
+	}
+
 	public function render_page() {
 		?>
 		<div class="wrap vss-wrap">
@@ -363,6 +442,7 @@ class VSS_Admin {
 					<a href="#tab-core" class="vss-tab" data-tab="tab-core"><?php esc_html_e( 'Core Integrity & Drop-ins', 'vss-security-scan' ); ?></a>
 					<a href="#tab-forensics" class="vss-tab" data-tab="tab-forensics"><?php esc_html_e( 'Historical Anomalies', 'vss-security-scan' ); ?></a>
 					<a href="#tab-audit" class="vss-tab" data-tab="tab-audit"><?php esc_html_e( 'Security Audit', 'vss-security-scan' ); ?></a>
+					<a href="#tab-db-optimize" class="vss-tab" data-tab="tab-db-optimize"><?php esc_html_e( 'Database & Optimize', 'vss-security-scan' ); ?></a>
 					<a href="#tab-quarantine" class="vss-tab" data-tab="tab-quarantine"><?php esc_html_e( 'Quarantine', 'vss-security-scan' ); ?></a>
 					<a href="#tab-settings" class="vss-tab" data-tab="tab-settings"><?php esc_html_e( 'Hardening & Settings', 'vss-security-scan' ); ?></a>
 				</nav>
@@ -372,6 +452,7 @@ class VSS_Admin {
 					<div id="tab-core" class="vss-tab-panel"></div>
 					<div id="tab-forensics" class="vss-tab-panel"></div>
 					<div id="tab-audit" class="vss-tab-panel"></div>
+					<div id="tab-db-optimize" class="vss-tab-panel"></div>
 					<div id="tab-quarantine" class="vss-tab-panel"></div>
 					<div id="tab-settings" class="vss-tab-panel"></div>
 				</div>

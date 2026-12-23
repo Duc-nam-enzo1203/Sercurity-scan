@@ -18,12 +18,23 @@ class VSS_Hardening {
 		return array(
 			// Runtime Hardening Toggles
 			'block_file_edit'         => false,
+			'block_plugin_mods'       => false,
 			'disable_xmlrpc'          => false,
 			'block_rest_users'        => false,
 			'block_author_enum'       => false,
 			'protect_uploads_htaccess'=> false,
 			'hide_wp_version_headers' => false,
+			'login_rate_limit'        => false,
 			'enable_activity_log'     => true,
+			'hide_update_notices'     => false,
+			'hide_admin_nags'         => false,
+			'enable_scheduled_scan'   => false,
+			'alert_email'             => '',
+			'protect_self_plugin'     => false,
+			'owner_email'             => '',
+			'login_captcha_provider'  => 'none',
+			'login_captcha_site_key'  => '',
+			'login_captcha_secret_key'=> '',
 
 			// Scan Scope Toggles
 			'scan_malware'            => true,
@@ -64,6 +75,13 @@ class VSS_Hardening {
 			if ( $key === 'ui_language' ) {
 				$lang = isset( $input['ui_language'] ) ? sanitize_text_field( $input['ui_language'] ) : 'auto';
 				$clean['ui_language'] = in_array( $lang, array( 'auto', 'en_US', 'vi' ), true ) ? $lang : 'auto';
+			} elseif ( $key === 'alert_email' || $key === 'owner_email' ) {
+				$clean[ $key ] = isset( $input[ $key ] ) ? sanitize_email( $input[ $key ] ) : '';
+			} elseif ( $key === 'login_captcha_provider' ) {
+				$prov = isset( $input[ $key ] ) ? sanitize_key( $input[ $key ] ) : 'none';
+				$clean[ $key ] = in_array( $prov, array( 'none', 'turnstile', 'recaptcha' ), true ) ? $prov : 'none';
+			} elseif ( $key === 'login_captcha_site_key' || $key === 'login_captcha_secret_key' ) {
+				$clean[ $key ] = isset( $input[ $key ] ) ? sanitize_text_field( trim( (string) $input[ $key ] ) ) : '';
 			} else {
 				$clean[ $key ] = ! empty( $input[ $key ] );
 			}
@@ -71,6 +89,7 @@ class VSS_Hardening {
 
 		update_option( self::OPTION_SETTINGS, $clean, false );
 		self::sync_uploads_htaccess( $clean['protect_uploads_htaccess'] );
+		self::sync_scheduled_scan( $clean['enable_scheduled_scan'] );
 
 		return $clean;
 	}
@@ -84,6 +103,11 @@ class VSS_Hardening {
 		// 1. Block Theme/Plugin file editing in WP Admin.
 		if ( ! empty( $s['block_file_edit'] ) ) {
 			add_filter( 'map_meta_cap', array( __CLASS__, 'filter_block_file_edit' ), 10, 2 );
+		}
+
+		// 1b. Block Plugin/Theme install, update & delete in WP Admin.
+		if ( ! empty( $s['block_plugin_mods'] ) ) {
+			add_filter( 'map_meta_cap', array( __CLASS__, 'filter_block_plugin_mods' ), 10, 2 );
 		}
 
 		// 2. Disable XML-RPC.
@@ -110,7 +134,46 @@ class VSS_Hardening {
 			add_action( 'send_headers', array( __CLASS__, 'send_security_headers' ) );
 		}
 
-		// 6. Lightweight internal activity logger.
+		// 6. Hide WordPress Core, Plugin & Theme update notices/checks.
+		if ( ! empty( $s['hide_update_notices'] ) ) {
+			add_filter( 'pre_site_transient_update_core', array( __CLASS__, 'suppress_update_transient' ) );
+			add_filter( 'pre_site_transient_update_plugins', array( __CLASS__, 'suppress_update_transient' ) );
+			add_filter( 'pre_site_transient_update_themes', array( __CLASS__, 'suppress_update_transient' ) );
+			add_action( 'admin_init', array( __CLASS__, 'remove_update_nags' ) );
+			add_action( 'admin_menu', array( __CLASS__, 'remove_update_submenu' ), 999 );
+		}
+
+		// 7. Hide miscellaneous plugin promo/upsell notices in WP Admin.
+		if ( ! empty( $s['hide_admin_nags'] ) ) {
+			add_action( 'admin_head', array( __CLASS__, 'print_hide_admin_nags_css' ) );
+		}
+
+		// 7b. Login Brute-Force Protection.
+		if ( ! empty( $s['login_rate_limit'] ) ) {
+			add_filter( 'authenticate', array( __CLASS__, 'check_login_rate_limit' ), 30, 3 );
+			add_action( 'wp_login_failed', array( __CLASS__, 'track_login_failure' ), 10, 1 );
+			add_action( 'wp_login', array( __CLASS__, 'clear_login_failures' ), 10, 2 );
+		}
+
+		// 7c. Daily Scheduled Security Scan + Email Alert.
+		add_action( 'vss_daily_security_scan', array( __CLASS__, 'run_scheduled_scan' ) );
+
+		// 7d. Protect Security Scan plugin from being deactivated/deleted by non-owners.
+		if ( ! empty( $s['protect_self_plugin'] ) ) {
+			$self_base = defined( 'VSS_PLUGIN_FILE' ) ? plugin_basename( VSS_PLUGIN_FILE ) : 'Sercurity-scan-main/security-scan.php';
+			add_filter( 'plugin_action_links_' . $self_base, array( __CLASS__, 'filter_self_plugin_actions' ), 999, 4 );
+			add_filter( 'map_meta_cap', array( __CLASS__, 'filter_self_plugin_caps' ), 999, 4 );
+			add_action( 'admin_init', array( __CLASS__, 'block_self_plugin_bulk_action' ), 1 );
+		}
+
+		// 7e. Cloudflare Turnstile / Google reCAPTCHA on WP Login.
+		if ( ! empty( $s['login_captcha_provider'] ) && $s['login_captcha_provider'] !== 'none' && ! empty( $s['login_captcha_site_key'] ) && ! empty( $s['login_captcha_secret_key'] ) ) {
+			add_action( 'login_enqueue_scripts', array( __CLASS__, 'enqueue_login_captcha' ) );
+			add_action( 'login_form', array( __CLASS__, 'render_login_captcha' ) );
+			add_filter( 'authenticate', array( __CLASS__, 'verify_login_captcha' ), 25, 3 );
+		}
+
+		// 8. Lightweight internal activity logger.
 		if ( ! empty( $s['enable_activity_log'] ) ) {
 			add_action( 'wp_login', array( __CLASS__, 'log_wp_login' ), 10, 2 );
 			add_action( 'wp_login_failed', array( __CLASS__, 'log_wp_login_failed' ), 10, 1 );
@@ -129,6 +192,209 @@ class VSS_Hardening {
 		return $caps;
 	}
 
+	public static function filter_block_plugin_mods( $caps, $cap ) {
+		if ( in_array( $cap, array( 'install_plugins', 'delete_plugins', 'update_plugins', 'install_themes', 'delete_themes', 'update_themes' ), true ) ) {
+			$caps[] = 'do_not_allow';
+		}
+		return $caps;
+	}
+
+	private static function get_client_ip_key() {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		return 'vss_lf_' . md5( $ip );
+	}
+
+	public static function check_login_rate_limit( $user, $username, $password ) {
+		if ( empty( $username ) && empty( $password ) ) {
+			return $user;
+		}
+		$fails = (int) get_transient( self::get_client_ip_key() );
+		if ( $fails >= 5 ) {
+			return new WP_Error(
+				'vss_locked_out',
+				__( 'Too many failed login attempts. Please try again in 15 minutes.', 'vss-security-scan' )
+			);
+		}
+		return $user;
+	}
+
+	public static function track_login_failure( $username ) {
+		$key   = self::get_client_ip_key();
+		$fails = (int) get_transient( $key ) + 1;
+		set_transient( $key, $fails, 15 * MINUTE_IN_SECONDS );
+		if ( $fails === 5 ) {
+			self::record_event( 'login_lockout', 'IP locked for 15m after 5 failed attempts (last user: ' . sanitize_user( $username ) . ')' );
+		}
+	}
+
+	public static function clear_login_failures( $user_login, $user ) {
+		delete_transient( self::get_client_ip_key() );
+	}
+
+	public static function sync_scheduled_scan( $enable ) {
+		$hook = 'vss_daily_security_scan';
+		if ( $enable ) {
+			if ( ! wp_next_scheduled( $hook ) ) {
+				wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', $hook );
+			}
+		} else {
+			wp_clear_scheduled_hook( $hook );
+		}
+	}
+
+	public static function run_scheduled_scan() {
+		$alerts = array();
+
+		if ( class_exists( 'VSS_Core_Integrity' ) ) {
+			$fim = VSS_Core_Integrity::check_fim_baseline();
+			if ( ! empty( $fim['changes'] ) ) {
+				foreach ( $fim['changes'] as $ch ) {
+					$alerts[] = sprintf( '[FIM %s] %s — %s', strtoupper( $ch['status'] ), $ch['file'], $ch['details'] );
+				}
+			}
+		}
+
+		if ( class_exists( 'VSS_Forensics' ) ) {
+			$forensics = VSS_Forensics::run();
+			if ( ! empty( $forensics['users']['anomalies'] ) ) {
+				foreach ( $forensics['users']['anomalies'] as $ua ) {
+					$alerts[] = '[USER] ' . $ua;
+				}
+			}
+			if ( ! empty( $forensics['db_injections'] ) ) {
+				foreach ( $forensics['db_injections'] as $db ) {
+					$alerts[] = sprintf( '[DB %s] #%d (%s) — %s', $db['table'], $db['id'], $db['title'], $db['reason'] );
+				}
+			}
+		}
+
+		if ( ! empty( $alerts ) ) {
+			$s     = self::get_settings();
+			$to    = ! empty( $s['alert_email'] ) ? $s['alert_email'] : get_option( 'admin_email' );
+			$subj  = sprintf( '[Security Alert] %s — %d issue(s) detected', wp_parse_url( home_url(), PHP_URL_HOST ), count( $alerts ) );
+			$body  = "Automated Daily Security Scan detected potential issues:\n\n" . implode( "\n", $alerts ) . "\n\nLog in to WP Admin -> Security Scan to inspect.";
+			if ( is_email( $to ) ) {
+				wp_mail( $to, $subj, $body );
+			}
+			self::record_event( 'scheduled_alert', count( $alerts ) . ' issue(s) detected and emailed to ' . $to );
+		}
+	}
+
+	private static function is_plugin_owner() {
+		$s     = self::get_settings();
+		$owner = trim( (string) ( $s['owner_email'] ?? '' ) );
+		if ( $owner === '' ) {
+			return false;
+		}
+		$user = wp_get_current_user();
+		return $user && ! empty( $user->user_email ) && strcasecmp( $user->user_email, $owner ) === 0;
+	}
+
+	public static function filter_self_plugin_actions( $actions, $plugin_file, $plugin_data, $context ) {
+		if ( ! self::is_plugin_owner() ) {
+			unset( $actions['deactivate'], $actions['delete'] );
+			$actions['vss_locked'] = '<span style="color:#64748b;">' . esc_html__( 'Protected by Security Scan', 'vss-security-scan' ) . '</span>';
+		}
+		return $actions;
+	}
+
+	public static function filter_self_plugin_caps( $caps, $cap, $user_id, $args ) {
+		if ( in_array( $cap, array( 'deactivate_plugin', 'delete_plugins' ), true ) && ! self::is_plugin_owner() ) {
+			$self_base = defined( 'VSS_PLUGIN_FILE' ) ? plugin_basename( VSS_PLUGIN_FILE ) : 'Sercurity-scan-main/security-scan.php';
+			if ( isset( $args[0] ) && $args[0] === $self_base ) {
+				$caps[] = 'do_not_allow';
+			}
+		}
+		return $caps;
+	}
+
+	public static function block_self_plugin_bulk_action() {
+		if ( self::is_plugin_owner() ) {
+			return;
+		}
+		$self_base = defined( 'VSS_PLUGIN_FILE' ) ? plugin_basename( VSS_PLUGIN_FILE ) : 'Sercurity-scan-main/security-scan.php';
+		$action    = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+		$action2   = isset( $_REQUEST['action2'] ) ? sanitize_key( wp_unslash( $_REQUEST['action2'] ) ) : '';
+		$checked   = isset( $_REQUEST['checked'] ) && is_array( $_REQUEST['checked'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_REQUEST['checked'] ) ) : array();
+		$single    = isset( $_REQUEST['plugin'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['plugin'] ) ) : '';
+
+		$is_deactivate_or_del = in_array( $action, array( 'deactivate', 'deactivate-selected', 'delete-selected' ), true )
+			|| in_array( $action2, array( 'deactivate-selected', 'delete-selected' ), true );
+
+		if ( $is_deactivate_or_del && ( $single === $self_base || in_array( $self_base, $checked, true ) ) ) {
+			wp_die( esc_html__( 'This security plugin is protected and cannot be deactivated or deleted by your account.', 'vss-security-scan' ), 403 );
+		}
+	}
+
+	public static function enqueue_login_captcha() {
+		$s = self::get_settings();
+		if ( $s['login_captcha_provider'] === 'turnstile' ) {
+			wp_enqueue_script( 'vss-turnstile', 'https://challenges.cloudflare.com/turnstile/v0/api.js', array(), null, true );
+		} elseif ( $s['login_captcha_provider'] === 'recaptcha' ) {
+			wp_enqueue_script( 'vss-recaptcha', 'https://www.google.com/recaptcha/api.js', array(), null, true );
+		}
+	}
+
+	public static function render_login_captcha() {
+		$s = self::get_settings();
+		if ( $s['login_captcha_provider'] === 'turnstile' ) {
+			echo '<div class="cf-turnstile" style="margin:0 0 14px;" data-sitekey="' . esc_attr( $s['login_captcha_site_key'] ) . '"></div>';
+		} elseif ( $s['login_captcha_provider'] === 'recaptcha' ) {
+			echo '<div class="g-recaptcha" style="margin:0 0 14px;" data-sitekey="' . esc_attr( $s['login_captcha_site_key'] ) . '"></div>';
+		}
+	}
+
+	public static function verify_login_captcha( $user, $username, $password ) {
+		if ( empty( $username ) && empty( $password ) ) {
+			return $user;
+		}
+		if ( is_wp_error( $user ) ) {
+			return $user;
+		}
+
+		$s        = self::get_settings();
+		$provider = $s['login_captcha_provider'] ?? 'none';
+		$secret   = $s['login_captcha_secret_key'] ?? '';
+
+		if ( $provider === 'turnstile' ) {
+			$token = isset( $_POST['cf-turnstile-response'] ) ? sanitize_text_field( wp_unslash( $_POST['cf-turnstile-response'] ) ) : '';
+			$url   = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+		} elseif ( $provider === 'recaptcha' ) {
+			$token = isset( $_POST['g-recaptcha-response'] ) ? sanitize_text_field( wp_unslash( $_POST['g-recaptcha-response'] ) ) : '';
+			$url   = 'https://www.google.com/recaptcha/api/siteverify';
+		} else {
+			return $user;
+		}
+
+		if ( $token === '' ) {
+			return new WP_Error( 'vss_captcha_missing', __( 'Please complete the security verification (CAPTCHA).', 'vss-security-scan' ) );
+		}
+
+		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$res = wp_remote_post(
+			$url,
+			array(
+				'timeout' => 10,
+				'body'    => array(
+					'secret'   => $secret,
+					'response' => $token,
+					'remoteip' => $ip,
+				),
+			)
+		);
+
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( 'vss_captcha_error', __( 'Could not verify CAPTCHA with provider. Please try again.', 'vss-security-scan' ) );
+		}
+
+		$body = json_decode( wp_remote_retrieve_body( $res ), true );
+		if ( empty( $body['success'] ) ) {
+			return new WP_Error( 'vss_captcha_failed', __( 'CAPTCHA verification failed. Please try again.', 'vss-security-scan' ) );
+		}
+
+		return $user;
+	}
+
 	public static function remove_x_pingback_header( $headers ) {
 		unset( $headers['X-Pingback'] );
 		return $headers;
@@ -139,6 +405,42 @@ class VSS_Hardening {
 			status_header( 403 );
 			exit( 'XML-RPC is disabled by Site Security Scanner.' );
 		}
+	}
+
+	public static function suppress_update_transient() {
+		global $wp_version;
+		return (object) array(
+			'last_checked'    => time(),
+			'version_checked' => $wp_version,
+			'updates'         => array(),
+		);
+	}
+
+	public static function remove_update_nags() {
+		remove_action( 'admin_notices', 'update_nag', 3 );
+		remove_action( 'network_admin_notices', 'update_nag', 3 );
+		remove_action( 'admin_notices', 'maintenance_nag', 10 );
+		remove_action( 'network_admin_notices', 'maintenance_nag', 10 );
+	}
+
+	public static function remove_update_submenu() {
+		remove_submenu_page( 'index.php', 'update-core.php' );
+	}
+
+	public static function print_hide_admin_nags_css() {
+		echo '<style id="vss-hide-admin-nags">
+			.update-nag,
+			.notice:not(.notice-error):not(.settings-error):not(.vss-notice),
+			div.updated:not(.settings-error),
+			.wp-mail-smtp-notice,
+			.wpcode-admin-notice,
+			.acf-admin-notice,
+			.sg-notice,
+			.update-plugins,
+			#wp-admin-bar-updates {
+				display: none !important;
+			}
+		</style>';
 	}
 
 	public static function filter_rest_users_endpoints( $endpoints ) {

@@ -276,7 +276,391 @@ class VSS_Forensics {
 			}
 		}
 
+		// 4. wp_options suspicious scripts/headers/transients (e.g. WPCode / IHAF / C2 transients).
+		$option_hits = $wpdb->get_results(
+			"SELECT option_name, LENGTH(option_value) AS size_bytes
+			 FROM {$wpdb->options}
+			 WHERE option_name NOT LIKE 'vss\_%'
+			   AND (
+			     option_name LIKE '%cf\_cdn%'
+			     OR option_value LIKE '%cf-boot%'
+			     OR option_value LIKE '%cf-hs%'
+			     OR option_value LIKE '%embed.js?v=%'
+			     OR option_value LIKE '%eval(base64_decode%'
+			     OR (
+			       option_name IN ('ihaf_insert_header', 'ihaf_insert_footer', 'ihaf_insert_body', 'hefo')
+			       AND (
+			         option_value LIKE '%<script%'
+			         OR option_value LIKE '%atob(%'
+			         OR option_value LIKE '%fromCharCode%'
+			       )
+			     )
+			   )
+			 LIMIT 30",
+			ARRAY_A
+		);
+
+		if ( is_array( $option_hits ) ) {
+			foreach ( $option_hits as $row ) {
+				$findings[] = array(
+					'table'    => $wpdb->options,
+					'id'       => 0,
+					'type'     => 'option (' . (int) $row['size_bytes'] . ' bytes)',
+					'title'    => $row['option_name'],
+					'modified' => '',
+					'reason'   => __( 'Option contains suspicious script, header injection, or C2 transient', 'vss-security-scan' ),
+				);
+			}
+		}
+
+		// 5. Code Snippets table (if plugin is installed) for obfuscated/suspicious snippets.
+		$snippets_table = $wpdb->prefix . 'snippets';
+		$has_snippets   = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $snippets_table ) );
+		if ( $has_snippets === $snippets_table ) {
+			$snippet_hits = $wpdb->get_results(
+				"SELECT id, name, active, modified
+				 FROM `{$snippets_table}`
+				 WHERE code LIKE '%cf-boot%'
+				    OR code LIKE '%embed.js?v=%'
+				    OR code LIKE '%base64_decode%'
+				    OR code LIKE '%gzuncompress%'
+				    OR code LIKE '%gzinflate%'
+				    OR code LIKE '%atob(%'
+				    OR code LIKE '%fromCharCode%'
+				    OR code LIKE '%eval(%'
+				 LIMIT 30",
+				ARRAY_A
+			);
+
+			if ( is_array( $snippet_hits ) ) {
+				foreach ( $snippet_hits as $row ) {
+					$findings[] = array(
+						'table'    => $snippets_table,
+						'id'       => (int) $row['id'],
+						'type'     => 'snippet (' . ( ! empty( $row['active'] ) ? 'active' : 'inactive' ) . ')',
+						'title'    => $row['name'],
+						'modified' => (string) $row['modified'],
+						'reason'   => __( 'Code Snippet contains obfuscation, decode, or suspicious JS calls', 'vss-security-scan' ),
+					);
+				}
+			}
+		}
+
+		// 6. Header Footer Code Manager (HFCM) & WPCodeBox tables (if installed).
+		$extra_snippet_tables = array(
+			$wpdb->prefix . 'hfcm_scripts'  => array( 'col' => 'snippet', 'label' => 'HFCM script', 'name_col' => 'name', 'status_col' => 'status' ),
+			$wpdb->prefix . 'wpcb_snippets' => array( 'col' => 'code', 'label' => 'WPCodeBox snippet', 'name_col' => 'title', 'status_col' => 'enabled' ),
+		);
+		foreach ( $extra_snippet_tables as $tbl => $cfg ) {
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
+				continue;
+			}
+			$col        = $cfg['col'];
+			$name_col   = $cfg['name_col'];
+			$status_col = $cfg['status_col'];
+			$hits       = $wpdb->get_results(
+				"SELECT id, `{$name_col}` AS title, `{$status_col}` AS state
+				 FROM `{$tbl}`
+				 WHERE `{$col}` LIKE '%cf-boot%'
+				    OR `{$col}` LIKE '%embed.js?v=%'
+				    OR `{$col}` LIKE '%base64_decode%'
+				    OR `{$col}` LIKE '%gzuncompress%'
+				    OR `{$col}` LIKE '%gzinflate%'
+				    OR `{$col}` LIKE '%atob(%'
+				    OR `{$col}` LIKE '%fromCharCode%'
+				    OR `{$col}` LIKE '%eval(%'
+				 LIMIT 30",
+				ARRAY_A
+			);
+			if ( is_array( $hits ) ) {
+				foreach ( $hits as $row ) {
+					$findings[] = array(
+						'table'    => $tbl,
+						'id'       => (int) $row['id'],
+						'type'     => $cfg['label'] . ' (' . $row['state'] . ')',
+						'title'    => (string) $row['title'],
+						'modified' => '',
+						'reason'   => __( 'Snippet contains obfuscation, decode, or suspicious JS calls', 'vss-security-scan' ),
+					);
+				}
+			}
+		}
+
+		// 7. Full-DB sweep across all remaining tables (text/varchar/blob columns).
+		$already_scanned = array(
+			$wpdb->posts,
+			$wpdb->postmeta,
+			$wpdb->comments,
+			$wpdb->options,
+			$wpdb->prefix . 'snippets',
+			$wpdb->prefix . 'hfcm_scripts',
+			$wpdb->prefix . 'wpcb_snippets',
+			$wpdb->prefix . 'sgs_log_events',
+			$wpdb->prefix . 'actionscheduler_logs',
+		);
+
+		$all_tables = $wpdb->get_col( 'SHOW TABLES' );
+		if ( is_array( $all_tables ) ) {
+			foreach ( $all_tables as $tbl ) {
+				if ( in_array( $tbl, $already_scanned, true ) ) {
+					continue;
+				}
+				$cols = $wpdb->get_results( "SHOW COLUMNS FROM `{$tbl}`", ARRAY_A );
+				if ( ! is_array( $cols ) || empty( $cols ) ) {
+					continue;
+				}
+				$text_cols = array();
+				$pk_col    = $cols[0]['Field'];
+				foreach ( $cols as $col_info ) {
+					if ( isset( $col_info['Key'] ) && $col_info['Key'] === 'PRI' ) {
+						$pk_col = $col_info['Field'];
+					}
+					if ( preg_match( '/^(?:var)?char|text|mediumtext|longtext|tinytext|blob/i', (string) $col_info['Type'] ) ) {
+						$text_cols[] = $col_info['Field'];
+					}
+				}
+				if ( empty( $text_cols ) ) {
+					continue;
+				}
+
+				$where_parts = array();
+				foreach ( $text_cols as $tc ) {
+					$where_parts[] = "(`{$tc}` LIKE '%<script%' OR `{$tc}` LIKE '%<iframe%' OR `{$tc}` LIKE '%eval(%' OR `{$tc}` LIKE '%atob(%' OR `{$tc}` LIKE '%fromCharCode%' OR `{$tc}` LIKE '%cf-boot%' OR `{$tc}` LIKE '%embed.js?v=%' OR `{$tc}` LIKE '%base64_decode%' OR `{$tc}` LIKE '%gzinflate%' OR `{$tc}` LIKE '%gzuncompress%' OR `{$tc}` LIKE '%__cf_cdn%')";
+				}
+				$sql  = "SELECT `{$pk_col}` AS row_id FROM `{$tbl}` WHERE " . implode( ' OR ', $where_parts ) . ' LIMIT 15';
+				$hits = $wpdb->get_results( $sql, ARRAY_A );
+				if ( is_array( $hits ) ) {
+					foreach ( $hits as $row ) {
+						$findings[] = array(
+							'table'    => $tbl,
+							'id'       => is_numeric( $row['row_id'] ) ? (int) $row['row_id'] : 0,
+							'type'     => 'full-db-sweep',
+							'title'    => $pk_col . ' #' . $row['row_id'],
+							'modified' => '',
+							'reason'   => __( 'Table row contains suspicious script, iframe, or obfuscated decode payload', 'vss-security-scan' ),
+						);
+					}
+				}
+			}
+		}
+
 		return $findings;
+	}
+
+	/**
+	 * Collect database bloat statistics and table sizes for optimization.
+	 *
+	 * @return array
+	 */
+	public static function get_db_optimize_stats() {
+		global $wpdb;
+
+		$revisions   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'revision'" );
+		$auto_drafts = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'auto-draft'" );
+		$trashed     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'trash'" );
+		$spam_trash  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->comments} WHERE comment_approved IN ('spam', 'trash')" );
+
+		$now                = time();
+		$expired_transients = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->options}
+				 WHERE (option_name LIKE '\_transient\_timeout\_%' OR option_name LIKE '\_site\_transient\_timeout\_%')
+				   AND CAST(option_value AS UNSIGNED) > 0
+				   AND CAST(option_value AS UNSIGNED) < %d",
+				$now
+			)
+		);
+
+		$orphaned_postmeta = (int) $wpdb->get_var(
+			"SELECT COUNT(*) FROM {$wpdb->postmeta} pm
+			 LEFT JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+			 WHERE p.ID IS NULL"
+		);
+
+		$tables_status = $wpdb->get_results( 'SHOW TABLE STATUS', ARRAY_A );
+		$tables_count  = 0;
+		$total_bytes   = 0;
+		$overhead      = 0;
+		if ( is_array( $tables_status ) ) {
+			$tables_count = count( $tables_status );
+			foreach ( $tables_status as $st ) {
+				$total_bytes += (int) ( $st['Data_length'] ?? 0 ) + (int) ( $st['Index_length'] ?? 0 );
+				$overhead    += (int) ( $st['Data_free'] ?? 0 );
+			}
+		}
+
+		return array(
+			'revisions'           => $revisions,
+			'auto_drafts'         => $auto_drafts,
+			'trashed_posts'       => $trashed,
+			'spam_trash_comments' => $spam_trash,
+			'expired_transients'  => $expired_transients,
+			'orphaned_postmeta'   => $orphaned_postmeta,
+			'tables_count'        => $tables_count,
+			'total_size_mb'       => round( $total_bytes / 1048576, 2 ),
+			'overhead_mb'         => round( $overhead / 1048576, 2 ),
+		);
+	}
+
+	/**
+	 * Run selected database cleanup and OPTIMIZE TABLE operations.
+	 *
+	 * @param array $tasks Selected task keys.
+	 * @return array
+	 */
+	public static function optimize_db( $tasks ) {
+		global $wpdb;
+
+		if ( ! is_array( $tasks ) ) {
+			$tasks = array();
+		}
+
+		$results = array(
+			'revisions_deleted'          => 0,
+			'auto_drafts_deleted'        => 0,
+			'trashed_posts_deleted'      => 0,
+			'spam_trash_comments_deleted' => 0,
+			'expired_transients_deleted' => 0,
+			'orphaned_postmeta_deleted'  => 0,
+			'tables_optimized'           => 0,
+		);
+
+		if ( ! empty( $tasks['revisions'] ) ) {
+			$rev_ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'revision'" );
+			if ( ! empty( $rev_ids ) ) {
+				foreach ( $rev_ids as $rid ) {
+					if ( wp_delete_post_revision( (int) $rid ) ) {
+						$results['revisions_deleted']++;
+					}
+				}
+			}
+		}
+
+		if ( ! empty( $tasks['auto_drafts'] ) ) {
+			$results['auto_drafts_deleted'] = (int) $wpdb->query( "DELETE FROM {$wpdb->posts} WHERE post_status = 'auto-draft'" );
+		}
+
+		if ( ! empty( $tasks['trashed_posts'] ) ) {
+			$trash_ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_status = 'trash'" );
+			if ( ! empty( $trash_ids ) ) {
+				foreach ( $trash_ids as $tid ) {
+					if ( wp_delete_post( (int) $tid, true ) ) {
+						$results['trashed_posts_deleted']++;
+					}
+				}
+			}
+		}
+
+		if ( ! empty( $tasks['spam_trash_comments'] ) ) {
+			$results['spam_trash_comments_deleted'] = (int) $wpdb->query( "DELETE FROM {$wpdb->comments} WHERE comment_approved IN ('spam', 'trash')" );
+			$wpdb->query( "DELETE cm FROM {$wpdb->commentmeta} cm LEFT JOIN {$wpdb->comments} c ON c.comment_ID = cm.comment_id WHERE c.comment_ID IS NULL" );
+		}
+
+		if ( ! empty( $tasks['expired_transients'] ) ) {
+			$now     = time();
+			$expired = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT option_name FROM {$wpdb->options}
+					 WHERE (option_name LIKE '\_transient\_timeout\_%' OR option_name LIKE '\_site\_transient\_timeout\_%')
+					   AND CAST(option_value AS UNSIGNED) > 0
+					   AND CAST(option_value AS UNSIGNED) < %d",
+					$now
+				)
+			);
+			if ( is_array( $expired ) ) {
+				foreach ( $expired as $timeout_key ) {
+					$val_key = str_replace( array( '_transient_timeout_', '_site_transient_timeout_' ), array( '_transient_', '_site_transient_' ), $timeout_key );
+					$wpdb->delete( $wpdb->options, array( 'option_name' => $timeout_key ) );
+					$wpdb->delete( $wpdb->options, array( 'option_name' => $val_key ) );
+					$results['expired_transients_deleted']++;
+				}
+			}
+		}
+
+		if ( ! empty( $tasks['orphaned_postmeta'] ) ) {
+			$results['orphaned_postmeta_deleted'] = (int) $wpdb->query(
+				"DELETE pm FROM {$wpdb->postmeta} pm
+				 LEFT JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				 WHERE p.ID IS NULL"
+			);
+		}
+
+		if ( ! empty( $tasks['optimize_tables'] ) ) {
+			$all_tables = $wpdb->get_col( 'SHOW TABLES' );
+			if ( is_array( $all_tables ) ) {
+				foreach ( $all_tables as $tbl ) {
+					$wpdb->query( "OPTIMIZE TABLE `{$tbl}`" );
+					$results['tables_optimized']++;
+				}
+			}
+		}
+
+		return array(
+			'results' => $results,
+			'stats'   => self::get_db_optimize_stats(),
+		);
+	}
+
+	/**
+	 * Safely inspect a flagged database row's content for the modal viewer.
+	 *
+	 * @param string $table Table name.
+	 * @param int    $id    Row ID (or 0 for wp_options by option_name).
+	 * @param string $title Row title / option_name / meta_id label.
+	 * @return array|WP_Error
+	 */
+	public static function inspect_db_row( $table, $id, $title = '' ) {
+		global $wpdb;
+
+		$table      = sanitize_text_field( (string) $table );
+		$all_tables = $wpdb->get_col( 'SHOW TABLES' );
+		if ( ! is_array( $all_tables ) || ! in_array( $table, $all_tables, true ) ) {
+			return new WP_Error( 'vss_invalid_table', __( 'Invalid database table.', 'vss-security-scan' ) );
+		}
+
+		$content = '';
+		if ( $table === $wpdb->posts ) {
+			$content = (string) $wpdb->get_var( $wpdb->prepare( "SELECT post_content FROM `{$table}` WHERE ID = %d", (int) $id ) );
+		} elseif ( $table === $wpdb->postmeta ) {
+			$meta_id = (int) preg_replace( '/\D+/', '', (string) $title );
+			$content = $meta_id > 0
+				? (string) $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM `{$table}` WHERE meta_id = %d", $meta_id ) )
+				: '';
+		} elseif ( $table === $wpdb->comments ) {
+			$content = (string) $wpdb->get_var( $wpdb->prepare( "SELECT comment_content FROM `{$table}` WHERE comment_ID = %d", (int) $id ) );
+		} elseif ( $table === $wpdb->options ) {
+			$content = (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM `{$table}` WHERE option_name = %s", (string) $title ) );
+		} elseif ( $table === $wpdb->prefix . 'snippets' || $table === $wpdb->prefix . 'wpcb_snippets' ) {
+			$content = (string) $wpdb->get_var( $wpdb->prepare( "SELECT code FROM `{$table}` WHERE id = %d", (int) $id ) );
+		} elseif ( $table === $wpdb->prefix . 'hfcm_scripts' ) {
+			$content = (string) $wpdb->get_var( $wpdb->prepare( "SELECT snippet FROM `{$table}` WHERE id = %d", (int) $id ) );
+		} else {
+			$cols = $wpdb->get_results( "SHOW COLUMNS FROM `{$table}`", ARRAY_A );
+			if ( is_array( $cols ) && ! empty( $cols ) ) {
+				$pk = $cols[0]['Field'];
+				foreach ( $cols as $c ) {
+					if ( isset( $c['Key'] ) && $c['Key'] === 'PRI' ) {
+						$pk = $c['Field'];
+						break;
+					}
+				}
+				$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE `{$pk}` = %s LIMIT 1", (string) $id ), ARRAY_A );
+				if ( is_array( $row ) ) {
+					$content = wp_json_encode( $row, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+				}
+			}
+		}
+
+		$truncated = false;
+		if ( strlen( $content ) > 65536 ) {
+			$content   = substr( $content, 0, 65536 );
+			$truncated = true;
+		}
+
+		return array(
+			'content'   => $content,
+			'truncated' => $truncated,
+		);
 	}
 
 	/**

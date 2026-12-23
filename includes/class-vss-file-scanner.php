@@ -35,6 +35,42 @@ class VSS_File_Scanner {
 				'regex'    => '/\b(?:eval|assert)\s*\(\s*(?:@\s*)?(?:base64_decode|gzinflate|gzuncompress|str_rot13|rawurldecode|urldecode|hex2bin)\s*\(/i',
 			),
 			array(
+				'id'       => 'split_obfuscated_eval',
+				'severity' => 'critical',
+				'label'    => 'Multi-step obfuscated payload (decode/decompress into variable + eval/assert)',
+				'regex'    => '/\b(?:base64_decode|gzinflate|gzuncompress|str_rot13)\s*\([^;]{0,200};[\s\S]{0,2500}\b(?:gzinflate|gzuncompress|str_rot13)\s*\([^;]{0,200};[\s\S]{0,1200}\b(?:eval|assert)\s*\(\s*\$[a-zA-Z_]\w*\s*\)/i',
+			),
+			array(
+				'id'       => 'blockchain_c2_etherhiding',
+				'severity' => 'critical',
+				'label'    => 'Blockchain-C2 / EtherHiding RPC call (eth_call + BSC/BNB RPC)',
+				'regex'    => '/eth_call[\s\S]{0,1500}(?:bsc-dataseed|bnbchain\.org|defibit\.io|ninicoin\.io|publicnode\.com)/i',
+			),
+			array(
+				'id'       => 'pack_hex_obfuscation',
+				'severity' => 'critical',
+				'label'    => 'Hex-packed payload execution (pack("H*", ...) + eval/include/file_put_contents)',
+				'regex'    => '/pack\s*\(\s*[\'"]H\*[\'"]\s*,[\s\S]{0,600}\b(?:eval|assert|include|require|create_function|file_put_contents)\b/i',
+			),
+			array(
+				'id'       => 'ico_gif_php_malware',
+				'severity' => 'critical',
+				'label'    => 'Suspicious PHP include of image/icon/font file (classic .ico/.png backdoor)',
+				'regex'    => '/\b(?:include|require)(?:_once)?\s*\(?\s*[\'"][^\'"]*\.(?:ico|jpg|jpeg|png|gif|bmp|woff2?|ttf|eot)[\'"]\s*\)?\s*;/i',
+			),
+			array(
+				'id'       => 'remote_include_execution',
+				'severity' => 'critical',
+				'label'    => 'Remote file inclusion (include/require with http:// or superglobal)',
+				'regex'    => '/\b(?:include|require)(?:_once)?\s*\(?\s*(?:[\'"]https?:\/\/|\$_(?:GET|POST|REQUEST|COOKIE))/i',
+			),
+			array(
+				'id'       => 'hidden_admin_backdoor',
+				'severity' => 'critical',
+				'label'    => 'Admin user creation / privilege escalation inside theme or mu-plugin',
+				'regex'    => '/\b(?:wp_create_user|wp_insert_user|set_role\s*\(\s*[\'"]administrator[\'"]|add_role\s*\(\s*[\'"]administrator[\'"])/i',
+			),
+			array(
 				'id'       => 'rce_superglobal',
 				'severity' => 'critical',
 				'label'    => 'Remote Code Execution via superglobal ($_GET/$_POST/$_REQUEST/$_COOKIE)',
@@ -98,13 +134,25 @@ class VSS_File_Scanner {
 				'id'       => 'htaccess_malicious_redirect',
 				'severity' => 'critical',
 				'label'    => 'Suspicious .htaccess auto_prepend_file / PHP handler / external redirect',
-				'regex'    => '/(?:php_value\s+auto_prepend_file|php_value\s+auto_append_file|AddType\s+application\/x-httpd-php\s+\.(?:jpg|jpeg|png|gif|ico)|RewriteRule\s+.*https?:\/\/(?!(?:www\.)?(?:vietnam-operations\.com)))/i',
+				'regex'    => '/(?:php_value\s+(?:auto_prepend_file|auto_append_file|allow_url_include)|(?:AddType|SetHandler)\s+application\/x-httpd-php|RewriteRule\s+.*https?:\/\/(?!(?:www\.)?(?:vietnam-operations\.com|hk-operations\.com|hk-operation\.local)))/i',
 			),
 			array(
 				'id'       => 'js_malicious_eval_atob',
 				'severity' => 'medium',
-				'label'    => 'Suspicious JavaScript obfuscation (eval(atob / String.fromCharCode)',
-				'regex'    => '/(?:eval\s*\(\s*atob\s*\(|document\.write\s*\(\s*unescape\s*\(|String\.fromCharCode\s*\((?:\s*\d+\s*,){12,})/i',
+				'label'    => 'Suspicious JavaScript obfuscation (eval/Function/setTimeout with atob or fromCharCode)',
+				'regex'    => '/(?:(?:eval|Function|setTimeout|setInterval)\s*\(\s*atob\s*\(|new\s+Function\s*\(\s*atob\s*\(|document\.write\s*\(\s*unescape\s*\(|String\.fromCharCode\s*\((?:\s*\d+\s*,){12,})/i',
+			),
+			array(
+				'id'       => 'php_tag_in_svg',
+				'severity' => 'critical',
+				'label'    => 'PHP code embedded inside SVG file',
+				'regex'    => '/<\?(?:php|=)/i',
+			),
+			array(
+				'id'       => 'js_xor_atob_loader',
+				'severity' => 'critical',
+				'label'    => 'Obfuscated JS XOR/atob dynamic script loader or ClickFix/cf-boot injection',
+				'regex'    => '/(?:<!--\s*cf-boot\s*-->|id=["\']cf-hs["\']|window\.__cfBoot|__cf_cdn_reg|cf_php_payload_boot|atob\s*\([^)]+\)[\s\S]{0,250}String\.fromCharCode\s*\([\s\S]{0,400}createElement\s*\(\s*["\']script["\']\s*\))/i',
 			),
 		);
 	}
@@ -314,7 +362,16 @@ class VSS_File_Scanner {
 				if ( $sig['id'] === 'htaccess_malicious_redirect' && $ext !== 'htaccess' ) {
 					continue;
 				}
-				if ( $sig['id'] === 'js_malicious_eval_atob' && $ext !== 'js' ) {
+				if ( $sig['id'] === 'php_tag_in_svg' && $ext !== 'svg' ) {
+					continue;
+				}
+				if ( $sig['id'] === 'hidden_admin_backdoor' && strpos( $rel_path, 'wp-content/themes/' ) !== 0 && strpos( $rel_path, 'wp-content/mu-plugins/' ) !== 0 ) {
+					continue;
+				}
+				if ( $sig['id'] === 'js_malicious_eval_atob' && ! in_array( $ext, array( 'js', 'php', 'phtml', 'html', 'htm', 'svg' ), true ) ) {
+					continue;
+				}
+				if ( $sig['id'] === 'js_xor_atob_loader' && ! in_array( $ext, array( 'js', 'php', 'phtml', 'html', 'htm', 'svg' ), true ) ) {
 					continue;
 				}
 				if ( $reduce_fp && self::is_known_noisy_match( $rel_path, $sig['id'] ) ) {

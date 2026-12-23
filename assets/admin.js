@@ -4,6 +4,7 @@
 	let currentReport = VSS_DATA.lastReport || null;
 	let quarantineList = VSS_DATA.quarantine || [];
 	let currentSettings = VSS_DATA.settings || {};
+	let currentDbStats = VSS_DATA.dbStats || {};
 	const I18N = VSS_DATA.i18n || {};
 
 	function t(key, ...args) {
@@ -118,6 +119,7 @@
 	}
 
 	function renderAll() {
+		renderDbOptimizeTab();
 		renderQuarantine();
 		renderSettingsTab();
 		if (!currentReport) {
@@ -260,6 +262,20 @@
 			html += '</tbody></table>';
 		}
 
+		const fim = c.fim || {};
+		html += `<div class="vss-section-title">${esc(t('fim_title'))}</div>`;
+		if (!fim.has_baseline) {
+			html += `<div class="vss-empty">${esc(t('fim_no_baseline'))}</div>`;
+		} else if (!fim.changes || !fim.changes.length) {
+			html += `<div class="notice notice-success inline"><p>${esc(t('fim_all_clean', fim.captured_at))}</p></div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_status'))}</th><th>${esc(t('th_file'))}</th><th>${esc(t('th_details'))}</th></tr></thead><tbody>`;
+			fim.changes.forEach(ch => {
+				html += `<tr><td><span class="vss-badge vss-badge-critical">${esc(ch.status)}</span></td><td><code>${esc(ch.file)}</code></td><td>${esc(ch.details)}</td></tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
 		$('#tab-core').html(html);
 	}
 
@@ -307,9 +323,9 @@
 		if (!dbInj.length) {
 			html += `<div class="vss-empty">${tHtml('no_db_inj')}</div>`;
 		} else {
-			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_table'))}</th><th>ID</th><th>${esc(t('th_type'))}</th><th>${esc(t('th_title'))}</th><th>${esc(t('th_reason'))}</th></tr></thead><tbody>`;
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_table'))}</th><th>ID</th><th>${esc(t('th_type'))}</th><th>${esc(t('th_title'))}</th><th>${esc(t('th_reason'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
 			dbInj.forEach(d => {
-				html += `<tr><td><code>${esc(d.table)}</code></td><td>${esc(d.id)}</td><td>${esc(d.type)}</td><td>${esc(d.title)}</td><td>${esc(d.reason)}</td></tr>`;
+				html += `<tr><td><code>${esc(d.table)}</code></td><td>${esc(d.id)}</td><td>${esc(d.type)}</td><td>${esc(d.title)}</td><td>${esc(d.reason)}</td><td><button class="button button-small vss-btn-inspect-db" data-table="${esc(d.table)}" data-id="${esc(d.id)}" data-title="${esc(d.title)}">${esc(t('inspect_code'))}</button></td></tr>`;
 			});
 			html += '</tbody></table>';
 		}
@@ -409,12 +425,52 @@
 
 		html += `<div class="vss-setting-group"><h3>${esc(t('grp_hardening'))}</h3>`;
 		html += toggleRow('block_file_edit', 't_block_file_edit', 'd_block_file_edit');
+		html += toggleRow('block_plugin_mods', 't_block_plugin_mods', 'd_block_plugin_mods');
+		html += toggleRow('login_rate_limit', 't_login_rate_limit', 'd_login_rate_limit');
 		html += toggleRow('disable_xmlrpc', 't_disable_xmlrpc', 'd_disable_xmlrpc');
 		html += toggleRow('block_rest_users', 't_block_rest_users', 'd_block_rest_users');
 		html += toggleRow('block_author_enum', 't_block_author_enum', 'd_block_author_enum');
 		html += toggleRow('protect_uploads_htaccess', 't_protect_uploads', 'd_protect_uploads');
 		html += toggleRow('hide_wp_version_headers', 't_hide_wp_headers', 'd_hide_wp_headers');
 		html += toggleRow('enable_activity_log', 't_enable_act_log', 'd_enable_act_log');
+		html += toggleRow('enable_scheduled_scan', 't_scheduled_scan', 'd_scheduled_scan');
+		html += `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t('alert_email_label'))}</strong>
+				<span class="vss-toggle-desc">${esc(t('alert_email_desc'))}</span>
+			</div>
+			<input type="email" id="vss-alert-email" class="regular-text" style="max-width:220px;" value="${esc(currentSettings.alert_email || '')}" placeholder="admin@domain.com">
+		</div>`;
+		html += toggleRow('hide_update_notices', 't_hide_updates', 'd_hide_updates');
+		html += toggleRow('hide_admin_nags', 't_hide_admin_nags', 'd_hide_admin_nags');
+		html += toggleRow('protect_self_plugin', 't_protect_self', 'd_protect_self');
+		html += `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t('owner_email_label'))}</strong>
+				<span class="vss-toggle-desc">${esc(t('owner_email_desc'))}</span>
+			</div>
+			<input type="email" id="vss-owner-email" class="regular-text" style="max-width:220px;" value="${esc(currentSettings.owner_email || '')}" placeholder="tech@domain.com">
+		</div>`;
+		const capProv = currentSettings.login_captcha_provider || 'none';
+		html += `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t('captcha_prov_label'))}</strong>
+				<span class="vss-toggle-desc">${esc(t('captcha_prov_desc'))}</span>
+			</div>
+			<select id="vss-captcha-provider">
+				<option value="none" ${capProv === 'none' ? 'selected' : ''}>${esc(t('captcha_none'))}</option>
+				<option value="turnstile" ${capProv === 'turnstile' ? 'selected' : ''}>Cloudflare Turnstile</option>
+				<option value="recaptcha" ${capProv === 'recaptcha' ? 'selected' : ''}>Google reCAPTCHA v2</option>
+			</select>
+		</div>`;
+		html += `<div class="vss-toggle-row">
+			<div><strong>${esc(t('captcha_site_key'))}</strong></div>
+			<input type="text" id="vss-captcha-site-key" class="regular-text" style="max-width:220px;" value="${esc(currentSettings.login_captcha_site_key || '')}" placeholder="0x4AAA...">
+		</div>`;
+		html += `<div class="vss-toggle-row">
+			<div><strong>${esc(t('captcha_secret_key'))}</strong></div>
+			<input type="password" id="vss-captcha-secret-key" class="regular-text" style="max-width:220px;" value="${esc(currentSettings.login_captcha_secret_key || '')}" placeholder="0x4AAA...">
+		</div>`;
 		html += '</div>';
 
 		html += `<div class="vss-setting-group"><h3>${esc(t('grp_scan_scope'))}</h3>`;
@@ -439,9 +495,52 @@
 		html += '</div>';
 
 		html += '</div>';
-		html += `<p style="margin-top:20px;"><button type="button" id="vss-save-settings" class="vss-btn vss-btn-primary">${esc(t('save_settings'))}</button> <span id="vss-settings-status" style="margin-left:12px;font-size:13px;"></span></p>`;
+		html += `<p style="margin-top:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+			<button type="button" id="vss-save-settings" class="vss-btn vss-btn-primary">${esc(t('save_settings'))}</button>
+			<button type="button" id="vss-capture-fim" class="vss-btn vss-btn-secondary">${esc(t('btn_capture_fim'))}</button>
+			<span id="vss-settings-status" style="margin-left:8px;font-size:13px;"></span>
+		</p>`;
 
 		$('#tab-settings').html(html);
+	}
+
+	function dbOptRow(key, labelKey, count) {
+		const hasItems = count === null || count > 0;
+		const badge = count === null ? '' : ` <span class="vss-badge ${count > 0 ? 'vss-badge-warn' : 'vss-badge-pass'}">${esc(count)}</span>`;
+		return `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t(labelKey))}${badge}</strong>
+			</div>
+			<label class="vss-switch">
+				<input type="checkbox" class="vss-db-opt-toggle" data-key="${esc(key)}" ${hasItems ? 'checked' : ''}>
+				<span class="vss-slider"></span>
+			</label>
+		</div>`;
+	}
+
+	function renderDbOptimizeTab() {
+		const s = currentDbStats || {};
+		let html = `<div class="vss-section-title">${esc(t('db_opt_title'))}</div>`;
+		html += `<p style="margin-bottom:14px;color:#555;">${esc(t('db_opt_desc'))}</p>`;
+		html += `<p style="margin-bottom:16px;"><strong>${esc(t('db_total_size'))}:</strong> <code>${esc(s.total_size_mb || 0)} MB</code> &nbsp;|&nbsp; <strong>${esc(t('db_overhead'))}:</strong> <code>${esc(s.overhead_mb || 0)} MB</code> &nbsp;|&nbsp; <strong>${esc(t('db_tables'))}:</strong> <code>${esc(s.tables_count || 0)}</code></p>`;
+
+		html += '<div class="vss-setting-group" style="max-width:680px;">';
+		html += dbOptRow('revisions', 'opt_revisions', s.revisions || 0);
+		html += dbOptRow('auto_drafts', 'opt_auto_drafts', s.auto_drafts || 0);
+		html += dbOptRow('trashed_posts', 'opt_trashed_posts', s.trashed_posts || 0);
+		html += dbOptRow('spam_trash_comments', 'opt_spam_comments', s.spam_trash_comments || 0);
+		html += dbOptRow('expired_transients', 'opt_transients', s.expired_transients || 0);
+		html += dbOptRow('orphaned_postmeta', 'opt_orphan_meta', s.orphaned_postmeta || 0);
+		html += dbOptRow('optimize_tables', 'opt_tables', null);
+		html += '</div>';
+
+		html += `<p style="margin-top:16px;display:flex;gap:10px;align-items:center;">
+			<button type="button" id="vss-run-db-optimize" class="vss-btn vss-btn-primary">${esc(t('btn_optimize_db'))}</button>
+			<button type="button" id="vss-refresh-db-stats" class="vss-btn vss-btn-secondary">${esc(t('btn_refresh_stats'))}</button>
+			<span id="vss-db-opt-status" style="margin-left:8px;font-size:13px;"></span>
+		</p>`;
+
+		$('#tab-db-optimize').html(html);
 	}
 
 	$(document).ready(function () {
@@ -465,6 +564,11 @@
 				updated[$(this).data('key')] = $(this).is(':checked');
 			});
 			updated.ui_language = $('#vss-ui-language').val() || 'auto';
+			updated.alert_email = $('#vss-alert-email').val() || '';
+			updated.owner_email = $('#vss-owner-email').val() || '';
+			updated.login_captcha_provider = $('#vss-captcha-provider').val() || 'none';
+			updated.login_captcha_site_key = $('#vss-captcha-site-key').val() || '';
+			updated.login_captcha_secret_key = $('#vss-captcha-secret-key').val() || '';
 			const $status = $('#vss-settings-status');
 			$status.text(t('saving'));
 			try {
@@ -484,6 +588,20 @@
 			try {
 				const res = await ajaxCall('vss_inspect_file', { file: file });
 				$('#vss-modal-title').text(file + (res.data.truncated ? t('truncated_note') : ''));
+				$('#vss-modal-code').text(res.data.content || t('empty_file'));
+				$('#vss-modal').fadeIn(120);
+			} catch (err) {
+				alert(err.responseJSON && err.responseJSON.data ? err.responseJSON.data.message : t('read_err'));
+			}
+		});
+
+		$(document).on('click', '.vss-btn-inspect-db', async function () {
+			const table = $(this).data('table');
+			const id = $(this).data('id');
+			const title = $(this).data('title');
+			try {
+				const res = await ajaxCall('vss_inspect_db_row', { table: table, id: id, title: title });
+				$('#vss-modal-title').text(table + ' #' + id + (title ? ' (' + title + ')' : '') + (res.data.truncated ? t('truncated_note') : ''));
 				$('#vss-modal-code').text(res.data.content || t('empty_file'));
 				$('#vss-modal').fadeIn(120);
 			} catch (err) {
@@ -531,6 +649,47 @@
 		$('.vss-modal-close, #vss-modal').on('click', function (e) {
 			if (e.target === this) {
 				$('#vss-modal').fadeOut(120);
+			}
+		});
+
+		$(document).on('click', '#vss-capture-fim', async function () {
+			const $status = $('#vss-settings-status');
+			try {
+				const res = await ajaxCall('vss_capture_fim');
+				const count = res.data && res.data.files ? Object.keys(res.data.files).length : 0;
+				$status.text(t('fim_captured_ok', count, res.data.captured_at || '')).css('color', '#007017');
+			} catch (err) {
+				$status.text(t('save_err')).css('color', '#b32d2e');
+			}
+		});
+
+		$(document).on('click', '#vss-refresh-db-stats', async function () {
+			try {
+				const res = await ajaxCall('vss_get_db_stats');
+				currentDbStats = res.data || {};
+				renderDbOptimizeTab();
+			} catch (err) {
+				alert(t('optimize_err'));
+			}
+		});
+
+		$(document).on('click', '#vss-run-db-optimize', async function () {
+			const $btn = $(this).prop('disabled', true);
+			const tasks = {};
+			$('.vss-db-opt-toggle').each(function () {
+				tasks[$(this).data('key')] = $(this).is(':checked');
+			});
+			$('#vss-db-opt-status').text(t('optimizing_db')).css('color', '#555');
+			try {
+				const res = await ajaxCall('vss_optimize_db', { tasks: JSON.stringify(tasks) });
+				currentDbStats = res.data.stats || {};
+				const r = res.data.results || {};
+				renderDbOptimizeTab();
+				$('#vss-db-opt-status').text(t('optimize_done', r.tables_optimized || 0)).css('color', '#007017');
+			} catch (err) {
+				$('#vss-db-opt-status').text(t('optimize_err')).css('color', '#b32d2e');
+			} finally {
+				$btn.prop('disabled', false);
 			}
 		});
 	});

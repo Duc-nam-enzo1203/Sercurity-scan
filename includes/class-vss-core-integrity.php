@@ -5,6 +5,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class VSS_Core_Integrity {
 
+	const OPTION_FIM_BASELINE = 'vss_fim_baseline';
+
 	/**
 	 * Run full WordPress core, drop-in, mu-plugin, and config integrity checks.
 	 *
@@ -138,6 +140,126 @@ class VSS_Core_Integrity {
 			'missing_core'  => $missing_core,
 			'dropins'       => $dropins,
 			'mu_plugins'    => $mu_plugins,
+			'fim'           => self::check_fim_baseline(),
+		);
+	}
+
+	/**
+	 * Collect critical files for File Integrity Monitoring (FIM).
+	 *
+	 * @return array Relative path => absolute path.
+	 */
+	public static function get_fim_targets() {
+		$root    = untrailingslashit( ABSPATH );
+		$targets = array();
+
+		foreach ( array( 'wp-config.php', '.htaccess', 'index.php' ) as $rel ) {
+			if ( file_exists( $root . '/' . $rel ) ) {
+				$targets[ $rel ] = $root . '/' . $rel;
+			}
+		}
+
+		$theme_dir = get_stylesheet_directory();
+		$theme_rel = ltrim( str_replace( wp_normalize_path( $root ), '', wp_normalize_path( $theme_dir ) ), '/' );
+		foreach ( array( 'functions.php', 'header.php', 'footer.php', 'index.php' ) as $tf ) {
+			$full = $theme_dir . '/' . $tf;
+			if ( file_exists( $full ) ) {
+				$targets[ $theme_rel . '/' . $tf ] = $full;
+			}
+		}
+
+		$mu_dir = defined( 'WPMU_PLUGIN_DIR' ) ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+		if ( is_dir( $mu_dir ) ) {
+			$items = @scandir( $mu_dir );
+			if ( is_array( $items ) ) {
+				foreach ( $items as $item ) {
+					if ( $item === '.' || $item === '..' ) {
+						continue;
+					}
+					$full = $mu_dir . '/' . $item;
+					if ( is_file( $full ) && strtolower( pathinfo( $item, PATHINFO_EXTENSION ) ) === 'php' ) {
+						$targets[ 'wp-content/mu-plugins/' . $item ] = $full;
+					}
+				}
+			}
+		}
+
+		return $targets;
+	}
+
+	/**
+	 * Save clean SHA-256 baseline of critical files.
+	 *
+	 * @return array
+	 */
+	public static function capture_fim_baseline() {
+		$targets = self::get_fim_targets();
+		$hashes  = array();
+		foreach ( $targets as $rel => $abs ) {
+			$h = @hash_file( 'sha256', $abs );
+			if ( $h ) {
+				$hashes[ $rel ] = $h;
+			}
+		}
+		$data = array(
+			'captured_at' => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
+			'files'       => $hashes,
+		);
+		update_option( self::OPTION_FIM_BASELINE, $data, false );
+		return $data;
+	}
+
+	/**
+	 * Compare current critical files against saved FIM baseline.
+	 *
+	 * @return array
+	 */
+	public static function check_fim_baseline() {
+		$baseline = get_option( self::OPTION_FIM_BASELINE, null );
+		if ( ! is_array( $baseline ) || empty( $baseline['files'] ) || ! is_array( $baseline['files'] ) ) {
+			return array(
+				'has_baseline' => false,
+				'captured_at'  => '',
+				'changes'      => array(),
+			);
+		}
+
+		$current = self::get_fim_targets();
+		$changes = array();
+
+		foreach ( $baseline['files'] as $rel => $expected_hash ) {
+			if ( ! isset( $current[ $rel ] ) || ! file_exists( $current[ $rel ] ) ) {
+				$changes[] = array(
+					'file'    => $rel,
+					'status'  => 'missing',
+					'details' => __( 'Baseline file is missing from disk.', 'vss-security-scan' ),
+				);
+				continue;
+			}
+			$actual = @hash_file( 'sha256', $current[ $rel ] );
+			if ( $actual !== $expected_hash ) {
+				$changes[] = array(
+					'file'    => $rel,
+					'status'  => 'modified',
+					'details' => __( 'SHA-256 hash changed since clean baseline.', 'vss-security-scan' ),
+				);
+			}
+		}
+
+		foreach ( $current as $rel => $abs ) {
+			if ( strpos( $rel, 'wp-content/mu-plugins/' ) === 0 && ! isset( $baseline['files'][ $rel ] ) ) {
+				$changes[] = array(
+					'file'    => $rel,
+					'status'  => 'added',
+					'details' => __( 'New MU-Plugin added since clean baseline!', 'vss-security-scan' ),
+				);
+			}
+		}
+
+		return array(
+			'has_baseline' => true,
+			'captured_at'  => (string) ( $baseline['captured_at'] ?? '' ),
+			'changes'      => $changes,
 		);
 	}
 

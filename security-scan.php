@@ -3,7 +3,7 @@
  * Plugin Name:       Site Security & Anomaly Scanner
  * Plugin URI:        https://vietnam-operations.com/
  * Description:       Quét toàn diện mã độc, file bị khóa quyền thực thi (SiteGround), kiểm tra toàn vẹn WordPress Core, phân tích hành vi bất thường từ trước đến nay (Database, Users, Cron, Logs) và đánh giá bảo mật toàn site.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Security Audit Team
  * Requires at least: 5.8
  * Requires PHP:      7.4
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'VSS_VERSION', '1.0.0' );
+define( 'VSS_VERSION', '1.0.1' );
 define( 'VSS_PLUGIN_FILE', __FILE__ );
 define( 'VSS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'VSS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
