@@ -427,6 +427,7 @@
 		html += toggleRow('block_file_edit', 't_block_file_edit', 'd_block_file_edit');
 		html += toggleRow('block_plugin_mods', 't_block_plugin_mods', 'd_block_plugin_mods');
 		html += toggleRow('login_rate_limit', 't_login_rate_limit', 'd_login_rate_limit');
+		html += toggleRow('trust_proxy_headers', 't_trust_proxy', 'd_trust_proxy');
 		html += toggleRow('disable_xmlrpc', 't_disable_xmlrpc', 'd_disable_xmlrpc');
 		html += toggleRow('block_rest_users', 't_block_rest_users', 'd_block_rest_users');
 		html += toggleRow('block_author_enum', 't_block_author_enum', 'd_block_author_enum');
@@ -479,6 +480,46 @@
 		html += toggleRow('scan_forensics', 't_scan_forensics', 'd_scan_forensics');
 		html += toggleRow('scan_audit', 't_scan_audit', 'd_scan_audit');
 		html += toggleRow('reduce_false_positives', 't_reduce_fp', 'd_reduce_fp');
+
+		html += `<h3 style="margin-top:18px;">${esc(t('grp_antispam'))} <span class="vss-badge vss-badge-pass" style="margin-left:6px;">${esc(t('antispam_blocked_lbl'))}: ${esc(VSS_DATA.antispamBlocked || 0)}</span></h3>`;
+		html += toggleRow('antispam_comments', 't_antispam_comments', 'd_antispam_comments');
+		const spamAct = currentSettings.antispam_action || 'block';
+		html += `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t('antispam_action_lbl'))}</strong>
+				<span class="vss-toggle-desc">${esc(t('antispam_action_desc'))}</span>
+			</div>
+			<select id="vss-antispam-action">
+				<option value="block" ${spamAct === 'block' ? 'selected' : ''}>${esc(t('antispam_act_block'))}</option>
+				<option value="spam" ${spamAct === 'spam' ? 'selected' : ''}>${esc(t('antispam_act_spam'))}</option>
+			</select>
+		</div>`;
+		html += toggleRow('antispam_disable_pingbacks', 't_antispam_pingbacks', 'd_antispam_pingbacks');
+		html += toggleRow('antispam_remove_comment_url', 't_antispam_url', 'd_antispam_url');
+		html += toggleRow('antispam_block_rest_comments', 't_antispam_rest', 'd_antispam_rest');
+		const maxLinks = typeof currentSettings.antispam_max_links !== 'undefined' ? String(currentSettings.antispam_max_links) : '1';
+		html += `<div class="vss-toggle-row">
+			<div>
+				<strong>${esc(t('antispam_links_lbl'))}</strong>
+				<span class="vss-toggle-desc">${esc(t('antispam_links_desc'))}</span>
+			</div>
+			<select id="vss-antispam-max-links">
+				<option value="0" ${maxLinks === '0' ? 'selected' : ''}>0</option>
+				<option value="1" ${maxLinks === '1' ? 'selected' : ''}>1</option>
+				<option value="2" ${maxLinks === '2' ? 'selected' : ''}>2</option>
+				<option value="3" ${maxLinks === '3' ? 'selected' : ''}>3</option>
+				<option value="-1" ${maxLinks === '-1' ? 'selected' : ''}>${esc(t('antispam_links_unlim'))}</option>
+			</select>
+		</div>`;
+		html += toggleRow('antispam_rate_limit', 't_antispam_rate', 'd_antispam_rate');
+		html += toggleRow('antispam_block_keywords', 't_antispam_kw', 'd_antispam_kw');
+		html += `<div class="vss-toggle-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+			<div><strong>${esc(t('antispam_custom_kw'))}</strong></div>
+			<textarea id="vss-antispam-custom-kw" rows="2" class="large-text" placeholder="casino, bet88, t.me/...">${esc(currentSettings.antispam_custom_keywords || '')}</textarea>
+		</div>`;
+		html += toggleRow('antispam_comment_captcha', 't_antispam_captcha', 'd_antispam_captcha');
+		html += toggleRow('antispam_registration', 't_antispam_reg', 'd_antispam_reg');
+		html += toggleRow('antispam_disable_comments', 't_antispam_disable', 'd_antispam_disable');
 
 		html += `<h3 style="margin-top:18px;">${esc(t('grp_language'))}</h3>`;
 		html += `<div class="vss-toggle-row">
@@ -569,6 +610,9 @@
 			updated.login_captcha_provider = $('#vss-captcha-provider').val() || 'none';
 			updated.login_captcha_site_key = $('#vss-captcha-site-key').val() || '';
 			updated.login_captcha_secret_key = $('#vss-captcha-secret-key').val() || '';
+			updated.antispam_action = $('#vss-antispam-action').val() || 'block';
+			updated.antispam_max_links = parseInt($('#vss-antispam-max-links').val(), 10);
+			updated.antispam_custom_keywords = $('#vss-antispam-custom-kw').val() || '';
 			const $status = $('#vss-settings-status');
 			$status.text(t('saving'));
 			try {

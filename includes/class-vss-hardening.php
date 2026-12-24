@@ -35,6 +35,21 @@ class VSS_Hardening {
 			'login_captcha_provider'  => 'none',
 			'login_captcha_site_key'  => '',
 			'login_captcha_secret_key'=> '',
+			'trust_proxy_headers'     => false,
+
+			// Anti-Spam Toggles
+			'antispam_comments'           => false,
+			'antispam_action'             => 'block',
+			'antispam_disable_pingbacks'  => true,
+			'antispam_remove_comment_url' => true,
+			'antispam_block_rest_comments'=> true,
+			'antispam_max_links'          => 1,
+			'antispam_rate_limit'         => true,
+			'antispam_block_keywords'     => true,
+			'antispam_custom_keywords'    => '',
+			'antispam_comment_captcha'    => false,
+			'antispam_registration'       => false,
+			'antispam_disable_comments'   => false,
 
 			// Scan Scope Toggles
 			'scan_malware'            => true,
@@ -82,6 +97,14 @@ class VSS_Hardening {
 				$clean[ $key ] = in_array( $prov, array( 'none', 'turnstile', 'recaptcha' ), true ) ? $prov : 'none';
 			} elseif ( $key === 'login_captcha_site_key' || $key === 'login_captcha_secret_key' ) {
 				$clean[ $key ] = isset( $input[ $key ] ) ? sanitize_text_field( trim( (string) $input[ $key ] ) ) : '';
+			} elseif ( $key === 'antispam_action' ) {
+				$act = isset( $input[ $key ] ) ? sanitize_key( $input[ $key ] ) : 'block';
+				$clean[ $key ] = in_array( $act, array( 'block', 'spam' ), true ) ? $act : 'block';
+			} elseif ( $key === 'antispam_max_links' ) {
+				$max = isset( $input[ $key ] ) ? (int) $input[ $key ] : 1;
+				$clean[ $key ] = in_array( $max, array( -1, 0, 1, 2, 3 ), true ) ? $max : 1;
+			} elseif ( $key === 'antispam_custom_keywords' ) {
+				$clean[ $key ] = isset( $input[ $key ] ) ? sanitize_textarea_field( (string) $input[ $key ] ) : '';
 			} else {
 				$clean[ $key ] = ! empty( $input[ $key ] );
 			}
@@ -199,9 +222,35 @@ class VSS_Hardening {
 		return $caps;
 	}
 
+	/**
+	 * Resolve client IP address, optionally trusting Cloudflare / reverse-proxy headers.
+	 *
+	 * @return string
+	 */
+	public static function get_client_ip() {
+		$s = self::get_settings();
+		if ( ! empty( $s['trust_proxy_headers'] ) ) {
+			if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
+				$cf_ip = trim( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) );
+				if ( filter_var( $cf_ip, FILTER_VALIDATE_IP ) ) {
+					return $cf_ip;
+				}
+			}
+			if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+				$parts = explode( ',', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) );
+				$first = trim( $parts[0] );
+				if ( filter_var( $first, FILTER_VALIDATE_IP ) ) {
+					return $first;
+				}
+			}
+		}
+
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) ) : '';
+		return $ip !== '' ? $ip : 'unknown';
+	}
+
 	private static function get_client_ip_key() {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
-		return 'vss_lf_' . md5( $ip );
+		return 'vss_lf_' . md5( self::get_client_ip() );
 	}
 
 	public static function check_login_rate_limit( $user, $username, $password ) {
@@ -370,7 +419,7 @@ class VSS_Hardening {
 			return new WP_Error( 'vss_captcha_missing', __( 'Please complete the security verification (CAPTCHA).', 'vss-security-scan' ) );
 		}
 
-		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$ip  = self::get_client_ip();
 		$res = wp_remote_post(
 			$url,
 			array(
@@ -510,7 +559,7 @@ class VSS_Hardening {
 		if ( ! is_array( $logs ) ) {
 			$logs = array();
 		}
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		$ip = self::get_client_ip();
 
 		array_unshift(
 			$logs,

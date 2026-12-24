@@ -601,3 +601,120 @@ msgstr "Quyền truy cập file wp-config.php"
 msgid "Recommended chmod 0440, 0600, or 0644 for wp-config.php on Linux hosting."
 msgstr "Khuyến nghị đặt chmod 0440, 0600 hoặc 0644 cho wp-config.php trên hosting Linux."
 
+
+msgid "Anti-Spam Protection"
+msgstr "Chống Spam (Anti-Spam)"
+
+msgid "Total spam blocked"
+msgstr "Đã chặn spam"
+
+msgid "Enable Comment Anti-Spam Protection"
+msgstr "Bật chống spam bình luận"
+
+msgid "Block bots using invisible honeypot, speed check, link limits, and spam keyword filtering."
+msgstr "Chặn bot bằng bẫy ẩn (honeypot), kiểm tra tốc độ gửi, giới hạn link và lọc từ khóa spam."
+
+msgid "When Spam Is Detected"
+msgstr "Xử lý khi phát hiện spam"
+
+msgid "Reject immediately (keeps DB clean) or move to WordPress Spam folder."
+msgstr "Từ chối ngay (giữ sạch database) hoặc chuyển vào mục Spam của WordPress."
+
+msgid "Block Immediately (HTTP 403)"
+msgstr "Chặn ngay lập tức (HTTP 403)"
+
+msgid "Mark as Spam"
+msgstr "Đánh dấu là Spam"
+
+msgid "Disable Pingbacks & Trackbacks"
+msgstr "Tắt Pingbacks & Trackbacks"
+
+msgid "Block automated pingback/trackback spam."
+msgstr "Chặn spam tự động qua pingback và trackback."
+
+msgid "Remove Website Field & Block Author URLs"
+msgstr "Ẩn ô Website & chặn URL tác giả"
+
+msgid "Hide the Website input on comment forms and block bots that submit an author URL."
+msgstr "Ẩn ô nhập Website ở form bình luận và chặn bot cố tình gửi kèm URL tác giả."
+
+msgid "Max Links Allowed in Comment"
+msgstr "Số link tối đa trong bình luận"
+
+msgid "Comments exceeding this number of URLs are treated as spam."
+msgstr "Bình luận chứa nhiều hơn số link này sẽ bị coi là spam."
+
+msgid "Unlimited"
+msgstr "Không giới hạn"
+
+msgid "Comment Flood Rate Limit (3 / 5m)"
+msgstr "Giới hạn tần suất bình luận (3 lần / 5 phút)"
+
+msgid "Limit each IP address to 3 comments every 5 minutes."
+msgstr "Giới hạn mỗi địa chỉ IP tối đa 3 bình luận trong vòng 5 phút."
+
+msgid "Block Gambling, Casino & Pharma Spam Keywords"
+msgstr "Chặn từ khóa spam cờ bạc, casino, thuốc"
+
+msgid "Filter common casino/betting/crypto/pharma spam domains and keywords."
+msgstr "Lọc các tên miền và từ khóa spam phổ biến về casino, cá cược, crypto, thuốc."
+
+msgid "Custom Blocked Keywords (one per line or comma-separated)"
+msgstr "Từ khóa chặn tùy chỉnh (mỗi dòng 1 từ hoặc cách nhau bằng dấu phẩy)"
+
+msgid "Require CAPTCHA on Comment Form"
+msgstr "Yêu cầu CAPTCHA ở form bình luận"
+
+msgid "Reuse the Turnstile / reCAPTCHA keys configured on the left for guest comments."
+msgstr "Dùng lại cấu hình Turnstile / reCAPTCHA bên trái cho khách chưa đăng nhập khi bình luận."
+
+msgid "Enable Registration Anti-Spam (Honeypot + CAPTCHA)"
+msgstr "Bật chống spam đăng ký tài khoản (Honeypot + CAPTCHA)"
+
+msgid "Protect wp-login.php?action=register from automated bot signups."
+msgstr "Bảo vệ trang đăng ký wp-login.php?action=register khỏi bot tạo tài khoản hàng loạt."
+
+msgid "Disable All Comments Site-Wide"
+msgstr "Tắt toàn bộ bình luận trên toàn site"
+
+msgid "Completely close comments, pingbacks, and comment endpoints across the entire site."
+msgstr "Đóng hoàn toàn tính năng bình luận, pingback và endpoint bình luận trên toàn website."
+
+msgid "Leave this field empty"
+msgstr "Để trống ô này"
+
+msgid "Your comment was blocked by anti-spam protection."
+msgstr "Bình luận của bạn đã bị chặn bởi hệ thống chống spam."
+
+msgid "Comment Blocked"
+msgstr "Bình luận bị chặn"
+
+msgid "Registration blocked by anti-spam protection."
+msgstr "Đăng ký bị chặn bởi hệ thống chống spam."
+
+msgid "Registration submitted too quickly or session expired. Please try again."
+msgstr "Biểu mẫu đăng ký gửi quá nhanh hoặc phiên đã hết hạn. Vui lòng thử lại."
+
+msgid "Block Unauthenticated REST API Comments"
+msgstr "Chặn bình luận qua REST API khi chưa đăng nhập"
+
+msgid "Prevent spam bots from posting directly to /wp-json/wp/v2/comments."
+msgstr "Ngăn bot spam gửi bình luận trực tiếp vào endpoint /wp-json/wp/v2/comments."
+
+msgid "Unauthenticated comments via REST API are disabled."
+msgstr "Bình luận qua REST API khi chưa đăng nhập đã bị tắt."
+
+msgid "Trust Cloudflare / Reverse-Proxy IP Headers"
+msgstr "Tin cậy IP từ header Cloudflare / Reverse-Proxy"
+
+msgid "Use CF-Connecting-IP / X-Forwarded-For for rate limits and logs when behind Cloudflare or a proxy."
+msgstr "Dùng CF-Connecting-IP / X-Forwarded-For cho giới hạn tần suất và nhật ký khi website chạy sau Cloudflare hoặc proxy."
+
+msgid "Comment & Pingback Anti-Spam Protection"
+msgstr "Chống Spam Bình luận & Pingback"
+
+msgid "Comments disabled site-wide"
+msgstr "Đã tắt bình luận toàn site"
+
+msgid "Enable \"Comment Anti-Spam Protection\" (or disable comments) in Hardening & Settings to prevent automated spam."
+msgstr "Bật \"Chống spam bình luận\" (hoặc tắt bình luận toàn site) trong tab Bảo vệ & Cài đặt để ngăn spam tự động."

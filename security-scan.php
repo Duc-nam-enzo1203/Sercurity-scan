@@ -22,6 +22,7 @@ define( 'VSS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'VSS_QUARANTINE_DIR', WP_CONTENT_DIR . '/vss-quarantine' );
 
 require_once VSS_PLUGIN_DIR . 'includes/class-vss-hardening.php';
+require_once VSS_PLUGIN_DIR . 'includes/class-vss-antispam.php';
 require_once VSS_PLUGIN_DIR . 'includes/class-vss-file-scanner.php';
 require_once VSS_PLUGIN_DIR . 'includes/class-vss-core-integrity.php';
 require_once VSS_PLUGIN_DIR . 'includes/class-vss-forensics.php';
@@ -57,6 +58,7 @@ add_filter( 'plugin_locale', 'vss_filter_plugin_locale', 10, 2 );
 function vss_init_plugin() {
 	load_plugin_textdomain( 'vss-security-scan', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 	VSS_Hardening::init();
+	VSS_AntiSpam::init();
 	if ( is_admin() ) {
 		new VSS_Admin();
 	}

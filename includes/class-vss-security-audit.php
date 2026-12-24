@@ -154,6 +154,16 @@ class VSS_Security_Audit {
 			'recommendation' => __( 'Recommended chmod 0440, 0600, or 0644 for wp-config.php on Linux hosting.', 'vss-security-scan' ),
 		);
 
+		// 11. Comment Anti-Spam Protection
+		$antispam_on = ! empty( $settings['antispam_comments'] ) || ! empty( $settings['antispam_disable_comments'] );
+		$checks[]    = array(
+			'id'             => 'antispam',
+			'title'          => __( 'Comment & Pingback Anti-Spam Protection', 'vss-security-scan' ),
+			'status'         => $antispam_on ? 'pass' : 'warn',
+			'current'        => ! empty( $settings['antispam_disable_comments'] ) ? __( 'Comments disabled site-wide', 'vss-security-scan' ) : ( $antispam_on ? __( 'Enabled (via Security Scan)', 'vss-security-scan' ) : __( 'Disabled', 'vss-security-scan' ) ),
+			'recommendation' => __( 'Enable "Comment Anti-Spam Protection" (or disable comments) in Hardening & Settings to prevent automated spam.', 'vss-security-scan' ),
+		);
+
 		// Compute score.
 		$total_weight = count( $checks );
 		$score_sum    = 0;

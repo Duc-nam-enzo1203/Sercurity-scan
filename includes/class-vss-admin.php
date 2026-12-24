@@ -51,12 +51,13 @@ class VSS_Admin {
 			'vss-admin-js',
 			'VSS_DATA',
 			array(
-				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+				'ajaxUrl'     => admin_url( 'admin-ajax.php', 'relative' ),
 				'nonce'       => wp_create_nonce( 'vss_scan_nonce' ),
 				'lastReport'  => is_array( $last_report ) ? $last_report : null,
 				'quarantine'  => VSS_Quarantine::get_all(),
 				'settings'    => VSS_Hardening::get_settings(),
 				'dbStats'     => VSS_Forensics::get_db_optimize_stats(),
+				'antispamBlocked' => VSS_AntiSpam::get_blocked_count(),
 				'i18n'        => self::get_js_i18n(),
 			)
 		);
@@ -150,6 +151,36 @@ class VSS_Admin {
 			'captcha_none'         => __( 'Disabled', 'vss-security-scan' ),
 			'captcha_site_key'     => __( 'CAPTCHA Site Key', 'vss-security-scan' ),
 			'captcha_secret_key'   => __( 'CAPTCHA Secret Key', 'vss-security-scan' ),
+			'grp_antispam'         => __( 'Anti-Spam Protection', 'vss-security-scan' ),
+			'antispam_blocked_lbl' => __( 'Total spam blocked', 'vss-security-scan' ),
+			't_antispam_comments'  => __( 'Enable Comment Anti-Spam Protection', 'vss-security-scan' ),
+			'd_antispam_comments'  => __( 'Block bots using invisible honeypot, speed check, link limits, and spam keyword filtering.', 'vss-security-scan' ),
+			'antispam_action_lbl'  => __( 'When Spam Is Detected', 'vss-security-scan' ),
+			'antispam_action_desc' => __( 'Reject immediately (keeps DB clean) or move to WordPress Spam folder.', 'vss-security-scan' ),
+			'antispam_act_block'   => __( 'Block Immediately (HTTP 403)', 'vss-security-scan' ),
+			'antispam_act_spam'    => __( 'Mark as Spam', 'vss-security-scan' ),
+			't_antispam_pingbacks' => __( 'Disable Pingbacks & Trackbacks', 'vss-security-scan' ),
+			'd_antispam_pingbacks' => __( 'Block automated pingback/trackback spam.', 'vss-security-scan' ),
+			't_antispam_url'       => __( 'Remove Website Field & Block Author URLs', 'vss-security-scan' ),
+			'd_antispam_url'       => __( 'Hide the Website input on comment forms and block bots that submit an author URL.', 'vss-security-scan' ),
+			't_antispam_rest'      => __( 'Block Unauthenticated REST API Comments', 'vss-security-scan' ),
+			'd_antispam_rest'      => __( 'Prevent spam bots from posting directly to /wp-json/wp/v2/comments.', 'vss-security-scan' ),
+			't_trust_proxy'        => __( 'Trust Cloudflare / Reverse-Proxy IP Headers', 'vss-security-scan' ),
+			'd_trust_proxy'        => __( 'Use CF-Connecting-IP / X-Forwarded-For for rate limits and logs when behind Cloudflare or a proxy.', 'vss-security-scan' ),
+			'antispam_links_lbl'   => __( 'Max Links Allowed in Comment', 'vss-security-scan' ),
+			'antispam_links_desc'  => __( 'Comments exceeding this number of URLs are treated as spam.', 'vss-security-scan' ),
+			'antispam_links_unlim' => __( 'Unlimited', 'vss-security-scan' ),
+			't_antispam_rate'      => __( 'Comment Flood Rate Limit (3 / 5m)', 'vss-security-scan' ),
+			'd_antispam_rate'      => __( 'Limit each IP address to 3 comments every 5 minutes.', 'vss-security-scan' ),
+			't_antispam_kw'        => __( 'Block Gambling, Casino & Pharma Spam Keywords', 'vss-security-scan' ),
+			'd_antispam_kw'        => __( 'Filter common casino/betting/crypto/pharma spam domains and keywords.', 'vss-security-scan' ),
+			'antispam_custom_kw'   => __( 'Custom Blocked Keywords (one per line or comma-separated)', 'vss-security-scan' ),
+			't_antispam_captcha'   => __( 'Require CAPTCHA on Comment Form', 'vss-security-scan' ),
+			'd_antispam_captcha'   => __( 'Reuse the Turnstile / reCAPTCHA keys configured on the left for guest comments.', 'vss-security-scan' ),
+			't_antispam_reg'       => __( 'Enable Registration Anti-Spam (Honeypot + CAPTCHA)', 'vss-security-scan' ),
+			'd_antispam_reg'       => __( 'Protect wp-login.php?action=register from automated bot signups.', 'vss-security-scan' ),
+			't_antispam_disable'   => __( 'Disable All Comments Site-Wide', 'vss-security-scan' ),
+			'd_antispam_disable'   => __( 'Completely close comments, pingbacks, and comment endpoints across the entire site.', 'vss-security-scan' ),
 			'd_block_file_edit'    => __( 'Immediately lock direct code editing in WP Admin.', 'vss-security-scan' ),
 			't_block_plugin_mods'  => __( 'Lock Plugin & Theme Install/Update/Delete in Admin', 'vss-security-scan' ),
 			'd_block_plugin_mods'  => __( 'Prevent clients or compromised admins from installing unknown plugins or modifying themes.', 'vss-security-scan' ),
@@ -380,7 +411,7 @@ class VSS_Admin {
 						<p class="vss-subtitle"><?php esc_html_e( 'Malware signatures, SiteGround-locked files, Core checksums, historical forensics, and hardening controls.', 'vss-security-scan' ); ?></p>
 					</div>
 					<div class="vss-header-actions">
-						<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-ajax.php?action=vss_export_report' ), 'vss_scan_nonce', 'nonce' ) ); ?>" id="vss-export-btn" class="vss-btn vss-btn-secondary" style="display:none;">
+						<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-ajax.php?action=vss_export_report', 'relative' ), 'vss_scan_nonce', 'nonce' ) ); ?>" id="vss-export-btn" class="vss-btn vss-btn-secondary" style="display:none;">
 							<span class="dashicons dashicons-download"></span>
 							<span><?php esc_html_e( 'Export JSON', 'vss-security-scan' ); ?></span>
 						</a>
