@@ -28,18 +28,28 @@ class VSS_Forensics {
 	private static function audit_users() {
 		global $wpdb;
 
-		$admin_users = get_users(
-			array(
-				'role__in' => array( 'administrator', 'editor' ),
-				'orderby'  => 'registered',
-				'order'    => 'DESC',
-			)
-		);
-
 		$now          = time();
 		$thirty_days  = 30 * DAY_IN_SECONDS;
 		$list         = array();
 		$anomalies    = array();
+
+		try {
+			$admin_users = get_users(
+				array(
+					'role__in' => array( 'administrator', 'editor' ),
+					'orderby'  => 'registered',
+					'order'    => 'DESC',
+				)
+			);
+		} catch ( Throwable $e ) {
+			$admin_users = array();
+			$anomalies[] = sprintf(
+				__( 'CRITICAL: A hooked plugin or malware crashed during user enumeration (%1$s in %2$s:%3$d).', 'vss-security-scan' ),
+				$e->getMessage(),
+				basename( $e->getFile() ),
+				$e->getLine()
+			);
+		}
 
 		foreach ( $admin_users as $user ) {
 			$reg_ts   = strtotime( $user->user_registered );
