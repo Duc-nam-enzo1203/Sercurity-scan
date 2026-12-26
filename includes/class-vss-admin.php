@@ -18,6 +18,8 @@ class VSS_Admin {
 		add_action( 'wp_ajax_vss_quarantine_file', array( $this, 'ajax_quarantine_file' ) );
 		add_action( 'wp_ajax_vss_restore_file', array( $this, 'ajax_restore_file' ) );
 		add_action( 'wp_ajax_vss_delete_quarantined', array( $this, 'ajax_delete_quarantined' ) );
+		add_action( 'wp_ajax_vss_ignore_file', array( $this, 'ajax_ignore_file' ) );
+		add_action( 'wp_ajax_vss_unignore_file', array( $this, 'ajax_unignore_file' ) );
 		add_action( 'wp_ajax_vss_export_report', array( $this, 'ajax_export_report' ) );
 		add_action( 'wp_ajax_vss_save_settings', array( $this, 'ajax_save_settings' ) );
 		add_action( 'wp_ajax_vss_get_db_stats', array( $this, 'ajax_get_db_stats' ) );
@@ -55,6 +57,7 @@ class VSS_Admin {
 				'nonce'       => wp_create_nonce( 'vss_scan_nonce' ),
 				'lastReport'  => is_array( $last_report ) ? $last_report : null,
 				'quarantine'  => VSS_Quarantine::get_all(),
+				'ignoredFiles'=> VSS_File_Scanner::get_ignored_files(),
 				'settings'    => VSS_Hardening::get_settings(),
 				'dbStats'     => VSS_Forensics::get_db_optimize_stats(),
 				'antispamBlocked' => VSS_AntiSpam::get_blocked_count(),
@@ -84,6 +87,15 @@ class VSS_Admin {
 			'line'                 => __( 'line', 'vss-security-scan' ),
 			'inspect_code'         => __( 'Inspect', 'vss-security-scan' ),
 			'quarantine'           => __( 'Quarantine', 'vss-security-scan' ),
+			'ignore_file'          => __( 'Ignore', 'vss-security-scan' ),
+			'unignore_file'        => __( 'Remove', 'vss-security-scan' ),
+			'ignored_title'        => __( 'Whitelisted Files — SHA-256 Verified ({0})', 'vss-security-scan' ),
+			'no_ignored'           => __( 'No whitelisted files.', 'vss-security-scan' ),
+			'th_sha256'            => __( 'SHA-256 Hash', 'vss-security-scan' ),
+			'th_ignored_at'        => __( 'Whitelisted At', 'vss-security-scan' ),
+			'confirm_ignore'       => __( 'Whitelist "{0}" by its current SHA-256 hash? It will be flagged again automatically if modified.', 'vss-security-scan' ),
+			'ignore_ok'            => __( 'File whitelisted (SHA-256 locked).', 'vss-security-scan' ),
+			'ignore_err'           => __( 'Error updating whitelist.', 'vss-security-scan' ),
 			'recent_sec_title'     => __( '2. PHP/JS/.htaccess Files Created or Modified in Last 30 Days ({0})', 'vss-security-scan' ),
 			'no_recent'            => __( 'No script files changed in the last 30 days.', 'vss-security-scan' ),
 			'th_age'               => __( 'Age (days)', 'vss-security-scan' ),
@@ -264,6 +276,9 @@ class VSS_Admin {
 
 	public function ajax_run_stage() {
 		$this->verify_ajax_access();
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 );
+		}
 		$stage = isset( $_POST['stage'] ) ? sanitize_key( wp_unslash( $_POST['stage'] ) ) : '';
 
 		switch ( $stage ) {
@@ -286,6 +301,9 @@ class VSS_Admin {
 
 	public function ajax_scan_files_batch() {
 		$this->verify_ajax_access();
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 );
+		}
 		$offset = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
 		$limit  = isset( $_POST['limit'] ) ? min( 500, max( 50, (int) $_POST['limit'] ) ) : 250;
 		wp_send_json_success( VSS_File_Scanner::scan_batch( $offset, $limit ) );
@@ -293,7 +311,17 @@ class VSS_Admin {
 
 	public function ajax_save_report() {
 		$this->verify_ajax_access();
-		$raw = isset( $_POST['report'] ) ? wp_unslash( $_POST['report'] ) : '';
+		$raw = '';
+		if ( isset( $_POST['report_b64'] ) ) {
+			$b64 = (string) wp_unslash( $_POST['report_b64'] );
+			if ( strlen( $b64 ) > 7000000 ) {
+				wp_send_json_error( array( 'message' => 'Report payload exceeds maximum allowed size.' ), 400 );
+			}
+			$decoded_b64 = base64_decode( $b64, true );
+			$raw         = is_string( $decoded_b64 ) ? $decoded_b64 : '';
+		} elseif ( isset( $_POST['report'] ) ) {
+			$raw = (string) wp_unslash( $_POST['report'] );
+		}
 		if ( strlen( $raw ) > 5242880 ) {
 			wp_send_json_error( array( 'message' => 'Report payload exceeds maximum allowed size.' ), 400 );
 		}
@@ -344,6 +372,23 @@ class VSS_Admin {
 			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
 		}
 		wp_send_json_success( array( 'quarantine' => VSS_Quarantine::get_all() ) );
+	}
+
+	public function ajax_ignore_file() {
+		$this->verify_ajax_access();
+		$file = isset( $_POST['file'] ) ? wp_unslash( $_POST['file'] ) : '';
+		$res  = VSS_File_Scanner::ignore_file( $file );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( array( 'ignoredFiles' => $res ) );
+	}
+
+	public function ajax_unignore_file() {
+		$this->verify_ajax_access();
+		$file = isset( $_POST['file'] ) ? wp_unslash( $_POST['file'] ) : '';
+		$res  = VSS_File_Scanner::unignore_file( $file );
+		wp_send_json_success( array( 'ignoredFiles' => $res ) );
 	}
 
 	public function ajax_export_report() {

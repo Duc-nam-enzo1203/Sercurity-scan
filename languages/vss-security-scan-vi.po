@@ -718,3 +718,36 @@ msgstr "Đã tắt bình luận toàn site"
 
 msgid "Enable \"Comment Anti-Spam Protection\" (or disable comments) in Hardening & Settings to prevent automated spam."
 msgstr "Bật \"Chống spam bình luận\" (hoặc tắt bình luận toàn site) trong tab Bảo vệ & Cài đặt để ngăn spam tự động."
+
+msgid "Ignore"
+msgstr "Bỏ qua"
+
+msgid "Remove"
+msgstr "Gỡ bỏ"
+
+msgid "Whitelisted Files — SHA-256 Verified ({0})"
+msgstr "File đã bỏ qua — Xác thực SHA-256 ({0})"
+
+msgid "No whitelisted files."
+msgstr "Chưa có file nào trong danh sách bỏ qua."
+
+msgid "SHA-256 Hash"
+msgstr "Mã băm SHA-256"
+
+msgid "Whitelisted At"
+msgstr "Thời điểm bỏ qua"
+
+msgid "Whitelist \"{0}\" by its current SHA-256 hash? It will be flagged again automatically if modified."
+msgstr "Đưa \"{0}\" vào danh sách bỏ qua theo mã SHA-256 hiện tại? Nếu file bị sửa đổi sau này, hệ thống sẽ tự động cảnh báo lại."
+
+msgid "File whitelisted (SHA-256 locked)."
+msgstr "Đã thêm file vào danh sách bỏ qua (khóa theo SHA-256)."
+
+msgid "Error updating whitelist."
+msgstr "Lỗi khi cập nhật danh sách bỏ qua."
+
+msgid "Invalid file path."
+msgstr "Đường dẫn file không hợp lệ."
+
+msgid "Could not compute file hash."
+msgstr "Không thể tính mã băm của file."

@@ -5,7 +5,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class VSS_File_Scanner {
 
-	const TRANSIENT_FILE_LIST = 'vss_scan_file_list';
+	const TRANSIENT_FILE_LIST  = 'vss_scan_file_list';
+	const OPTION_IGNORED_FILES = 'vss_ignored_files';
 
 	/**
 	 * Dangerous extensions that should never live in uploads/cache/backups.
@@ -134,7 +135,7 @@ class VSS_File_Scanner {
 				'id'       => 'htaccess_malicious_redirect',
 				'severity' => 'critical',
 				'label'    => 'Suspicious .htaccess auto_prepend_file / PHP handler / external redirect',
-				'regex'    => '/(?:php_value\s+(?:auto_prepend_file|auto_append_file|allow_url_include)|(?:AddType|SetHandler)\s+application\/x-httpd-php|RewriteRule\s+.*https?:\/\/(?!(?:www\.)?(?:vietnam-operations\.com|hk-operations\.com|hk-operation\.local)))/i',
+				'regex'    => self::build_htaccess_regex(),
 			),
 			array(
 				'id'       => 'js_malicious_eval_atob',
@@ -243,11 +244,30 @@ class VSS_File_Scanner {
 		$signatures  = self::get_signatures();
 		$settings    = class_exists( 'VSS_Hardening' ) ? VSS_Hardening::get_settings() : array();
 		$reduce_fp   = ! empty( $settings['reduce_false_positives'] );
+		$ignored     = self::get_ignored_files();
+
+		$core_checksums = null;
+		if ( $reduce_fp && class_exists( 'VSS_Core_Integrity' ) ) {
+			global $wp_version, $wp_local_package;
+			$locale = ! empty( $wp_local_package ) ? $wp_local_package : 'en_US';
+			$cs     = VSS_Core_Integrity::get_core_checksums( $wp_version, $locale );
+			if ( is_array( $cs ) ) {
+				$core_checksums = $cs;
+			}
+		}
 
 		foreach ( $slice as $path ) {
 			$rel_path = ltrim( str_replace( $root_norm, '', $path ), '/' );
 			$filename = basename( $path );
 			$ext      = strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) );
+
+			// Skip files explicitly whitelisted by admin ONLY if their SHA-256 hash is unchanged.
+			if ( ! empty( $ignored[ $rel_path ]['sha256'] ) && is_readable( $path ) ) {
+				$cur_sha = @hash_file( 'sha256', $path );
+				if ( is_string( $cur_sha ) && hash_equals( $ignored[ $rel_path ]['sha256'], $cur_sha ) ) {
+					continue;
+				}
+			}
 			if ( $filename === '.htaccess' ) {
 				$ext = 'htaccess';
 			}
@@ -260,10 +280,11 @@ class VSS_File_Scanner {
 
 			$is_readable = is_readable( $path );
 
-			// 1. Detect SiteGround-locked / non-executable / unreadable files.
+			// 1. Detect SiteGround-locked / non-executable / unreadable files (0000/0100/0200).
+			// Read-only permissions (0400/0440/0444) are valid hardening (e.g. wp-config.php or Windows).
 			$is_locked_perms = (
 				! $is_readable ||
-				in_array( $perms_oct, array( '0000', '0100', '0200', '0400', '0440', '0444' ), true )
+				in_array( $perms_oct, array( '0000', '0100', '0200' ), true )
 			);
 			if ( $is_locked_perms && ( in_array( $ext, self::$inspect_extensions, true ) || ! $is_readable ) ) {
 				$item = array(
@@ -351,6 +372,14 @@ class VSS_File_Scanner {
 			}
 			if ( $size === false || $size > 2621440 || $size === 0 ) {
 				continue;
+			}
+
+			// Skip unmodified official WordPress Core files verified via MD5 checksum.
+			if ( is_array( $core_checksums ) && isset( $core_checksums[ $rel_path ] ) && strpos( $rel_path, 'wp-content/' ) !== 0 ) {
+				$actual_md5 = @md5_file( $path );
+				if ( is_string( $actual_md5 ) && hash_equals( $core_checksums[ $rel_path ], $actual_md5 ) ) {
+					continue;
+				}
 			}
 
 			$content = @file_get_contents( $path );
@@ -465,5 +494,80 @@ class VSS_File_Scanner {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Build .htaccess redirect regex dynamically allowing the site's own host(s).
+	 */
+	private static function build_htaccess_regex() {
+		$hosts = array();
+		foreach ( array( home_url(), site_url() ) as $u ) {
+			$h = wp_parse_url( $u, PHP_URL_HOST );
+			if ( $h ) {
+				$h       = strtolower( $h );
+				$bare    = preg_replace( '/^www\./', '', $h );
+				$hosts[] = preg_quote( $bare, '/' );
+				$hosts[] = preg_quote( 'www.' . $bare, '/' );
+			}
+		}
+		$hosts        = array_unique( array_filter( $hosts ) );
+		$host_lookahd = ! empty( $hosts ) ? '(?!(?:' . implode( '|', $hosts ) . ')(?:[:\/]|$))' : '';
+		return '/(?:php_value\s+(?:auto_prepend_file|auto_append_file|allow_url_include)|(?:AddType|SetHandler)\s+application\/x-httpd-php|RewriteRule\s+.*https?:\/\/' . $host_lookahd . ')/i';
+	}
+
+	/**
+	 * Get hash-bound ignored/whitelisted files.
+	 *
+	 * @return array
+	 */
+	public static function get_ignored_files() {
+		$ignored = get_option( self::OPTION_IGNORED_FILES, array() );
+		return is_array( $ignored ) ? $ignored : array();
+	}
+
+	/**
+	 * Whitelist a file by its relative path AND current SHA-256 hash.
+	 *
+	 * @param string $rel_path Relative path from ABSPATH.
+	 * @return array|WP_Error
+	 */
+	public static function ignore_file( $rel_path ) {
+		$rel_path  = ltrim( str_replace( '\\', '/', (string) $rel_path ), '/' );
+		$root_norm = wp_normalize_path( untrailingslashit( ABSPATH ) );
+		$full_path = wp_normalize_path( $root_norm . '/' . $rel_path );
+		$real_root = realpath( $root_norm );
+		$real_file = realpath( $full_path );
+
+		if ( ! $real_root || ! $real_file || strpos( wp_normalize_path( $real_file ), wp_normalize_path( $real_root ) . '/' ) !== 0 || ! is_file( $real_file ) ) {
+			return new WP_Error( 'vss_invalid_path', __( 'Invalid file path.', 'vss-security-scan' ) );
+		}
+
+		$sha256 = @hash_file( 'sha256', $real_file );
+		if ( ! is_string( $sha256 ) || $sha256 === '' ) {
+			return new WP_Error( 'vss_hash_failed', __( 'Could not compute file hash.', 'vss-security-scan' ) );
+		}
+
+		$ignored              = self::get_ignored_files();
+		$ignored[ $rel_path ] = array(
+			'sha256'     => $sha256,
+			'ignored_at' => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
+		);
+		update_option( self::OPTION_IGNORED_FILES, $ignored, false );
+
+		return $ignored;
+	}
+
+	/**
+	 * Remove a file from the whitelist.
+	 *
+	 * @param string $rel_path Relative path.
+	 * @return array
+	 */
+	public static function unignore_file( $rel_path ) {
+		$rel_path = ltrim( str_replace( '\\', '/', (string) $rel_path ), '/' );
+		$ignored  = self::get_ignored_files();
+		unset( $ignored[ $rel_path ] );
+		update_option( self::OPTION_IGNORED_FILES, $ignored, false );
+		return $ignored;
 	}
 }

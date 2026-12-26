@@ -3,6 +3,7 @@
 
 	let currentReport = VSS_DATA.lastReport || null;
 	let quarantineList = VSS_DATA.quarantine || [];
+	let ignoredFiles = VSS_DATA.ignoredFiles || {};
 	let currentSettings = VSS_DATA.settings || {};
 	let currentDbStats = VSS_DATA.dbStats || {};
 	const I18N = VSS_DATA.i18n || {};
@@ -65,7 +66,7 @@
 				report.files.total = totalFiles;
 
 				let offset = 0;
-				const limit = 250;
+				const limit = 120;
 				let done = false;
 
 				while (!done) {
@@ -104,15 +105,24 @@
 			}
 
 			setProgress(98, t('saving_report'));
-			const saved = await ajaxCall('vss_save_report', { report: JSON.stringify(report) });
+			const jsonStr = JSON.stringify(report);
+			const b64Report = btoa(unescape(encodeURIComponent(jsonStr)));
+			const saved = await ajaxCall('vss_save_report', { report_b64: b64Report });
 			report.scanned_at = saved.data.scanned_at;
 
 			currentReport = report;
 			renderAll();
 			setProgress(100, t('scan_done', totalFiles, report.scanned_at));
 		} catch (err) {
-			console.error(err);
-			setProgress(100, t('scan_error'));
+			console.error('VSS Scan Error:', err);
+			let detail = '';
+			if (err && typeof err.status !== 'undefined') {
+				detail = ' [HTTP ' + err.status + (err.statusText ? ' ' + err.statusText : '') + ']';
+			}
+			if (err && err.responseJSON && err.responseJSON.data && err.responseJSON.data.message) {
+				detail += ' — ' + err.responseJSON.data.message;
+			}
+			setProgress(100, t('scan_error') + detail);
 		} finally {
 			$btn.prop('disabled', false);
 		}
@@ -191,6 +201,7 @@
 					<td>
 						<button class="button button-small vss-btn-inspect" data-file="${esc(f.file)}">${esc(t('inspect_code'))}</button>
 						<button class="button button-small vss-btn-quarantine" data-file="${esc(f.file)}">${esc(t('quarantine'))}</button>
+						<button class="button button-small vss-btn-ignore" data-file="${esc(f.file)}">${esc(t('ignore_file'))}</button>
 					</td>
 				</tr>`;
 			});
@@ -402,6 +413,26 @@
 			});
 			html += '</tbody></table>';
 		}
+
+		const ignKeys = Object.keys(ignoredFiles || {});
+		html += `<div class="vss-section-title" style="margin-top:24px;">${t('ignored_title', ignKeys.length)}</div>`;
+		if (!ignKeys.length) {
+			html += `<div class="vss-empty">${esc(t('no_ignored'))}</div>`;
+		} else {
+			html += `<table class="widefat striped"><thead><tr><th>${esc(t('th_file'))}</th><th>${esc(t('th_sha256'))}</th><th>${esc(t('th_ignored_at'))}</th><th>${esc(t('th_actions'))}</th></tr></thead><tbody>`;
+			ignKeys.forEach(rel => {
+				const item = ignoredFiles[rel] || {};
+				const shortHash = item.sha256 ? item.sha256.slice(0, 16) + '...' : '';
+				html += `<tr>
+					<td><code>${esc(rel)}</code></td>
+					<td><code title="${esc(item.sha256 || '')}">${esc(shortHash)}</code></td>
+					<td>${esc(item.ignored_at || '')}</td>
+					<td><button class="button button-small vss-btn-unignore" data-file="${esc(rel)}">${esc(t('unignore_file'))}</button></td>
+				</tr>`;
+			});
+			html += '</tbody></table>';
+		}
+
 		$('#tab-quarantine').html(html);
 	}
 
@@ -687,6 +718,34 @@
 				renderQuarantine();
 			} catch (err) {
 				alert(t('delete_err'));
+			}
+		});
+
+		$(document).on('click', '.vss-btn-ignore', async function () {
+			const file = $(this).data('file');
+			if (!confirm(t('confirm_ignore', file))) return;
+			try {
+				const res = await ajaxCall('vss_ignore_file', { file: file });
+				ignoredFiles = res.data.ignoredFiles || {};
+				if (currentReport && currentReport.files && Array.isArray(currentReport.files.findings)) {
+					currentReport.files.findings = currentReport.files.findings.filter(f => f.file !== file);
+					renderAll();
+				}
+				renderQuarantine();
+				alert(t('ignore_ok'));
+			} catch (err) {
+				alert(err.responseJSON && err.responseJSON.data ? err.responseJSON.data.message : t('ignore_err'));
+			}
+		});
+
+		$(document).on('click', '.vss-btn-unignore', async function () {
+			const file = $(this).data('file');
+			try {
+				const res = await ajaxCall('vss_unignore_file', { file: file });
+				ignoredFiles = res.data.ignoredFiles || {};
+				renderQuarantine();
+			} catch (err) {
+				alert(t('ignore_err'));
 			}
 		});
 

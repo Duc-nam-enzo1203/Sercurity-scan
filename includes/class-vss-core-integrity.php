@@ -270,7 +270,7 @@ class VSS_Core_Integrity {
 	 * @param string $locale  Locale.
 	 * @return array|WP_Error
 	 */
-	private static function get_core_checksums( $version, $locale ) {
+	public static function get_core_checksums( $version, $locale ) {
 		$cache_key = 'vss_checksums_' . md5( $version . '_' . $locale );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {

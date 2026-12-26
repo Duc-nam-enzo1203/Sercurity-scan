@@ -199,7 +199,7 @@ class VSS_Forensics {
 
 		// 1. wp_posts suspicious patterns.
 		$post_hits = $wpdb->get_results(
-			"SELECT ID, post_type, post_status, post_title, post_modified_gmt
+			"SELECT ID, post_type, post_status, post_title, post_modified_gmt, post_content
 			 FROM {$wpdb->posts}
 			 WHERE post_status != 'trash'
 			   AND (
@@ -217,6 +217,9 @@ class VSS_Forensics {
 
 		if ( is_array( $post_hits ) ) {
 			foreach ( $post_hits as $row ) {
+				if ( self::is_only_trusted_embeds( (string) $row['post_content'] ) ) {
+					continue;
+				}
 				$findings[] = array(
 					'table'    => $wpdb->posts,
 					'id'       => (int) $row['ID'],
@@ -445,6 +448,51 @@ class VSS_Forensics {
 		}
 
 		return $findings;
+	}
+
+	/**
+	 * Return true ONLY if post_content has no script/obfuscation indicators
+	 * and every <iframe> points strictly to an HTTPS trusted embed provider.
+	 *
+	 * @param string $content Post content.
+	 * @return bool
+	 */
+	private static function is_only_trusted_embeds( $content ) {
+		if ( preg_match( '/<script|\beval\s*\(|\batob\s*\(|fromCharCode|document\.write\s*\(|cf-boot|on(?:load|error|mouseover)\s*=/i', $content ) ) {
+			return false;
+		}
+		if ( ! preg_match_all( '/<iframe\b[^>]*>/i', $content, $iframes ) ) {
+			return false;
+		}
+		$trusted_hosts = array(
+			'youtube.com',
+			'www.youtube.com',
+			'www.youtube-nocookie.com',
+			'youtu.be',
+			'player.vimeo.com',
+			'www.google.com',
+			'maps.google.com',
+			'www.facebook.com',
+		);
+		foreach ( $iframes[0] as $tag ) {
+			if ( ! preg_match( '/\bsrc\s*=\s*["\']([^"\']+)["\']/i', $tag, $src_match ) ) {
+				return false;
+			}
+			$url    = html_entity_decode( $src_match[1], ENT_QUOTES, 'UTF-8' );
+			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+			$host   = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+			if ( $scheme !== 'https' || ! in_array( $host, $trusted_hosts, true ) ) {
+				return false;
+			}
+			// For www.google.com, only allow /maps paths.
+			if ( $host === 'www.google.com' ) {
+				$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+				if ( strpos( $path, '/maps' ) !== 0 ) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/**
