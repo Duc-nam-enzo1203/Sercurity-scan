@@ -56,10 +56,13 @@
 			audit: null,
 		};
 
+		let currentStage = 'init';
+
 		try {
 			let totalFiles = 0;
 
 			if (currentSettings.scan_malware !== false) {
+				currentStage = 'prepare_files';
 				setProgress(5, t('prep_files'));
 				const prep = await ajaxCall('vss_run_stage', { stage: 'prepare_files' });
 				totalFiles = prep.data.total_files || 0;
@@ -70,6 +73,7 @@
 				let done = false;
 
 				while (!done) {
+					currentStage = 'scan_files_batch@' + offset;
 					const batch = await ajaxCall('vss_scan_files_batch', { offset: offset, limit: limit });
 					const d = batch.data;
 					if (d.findings && d.findings.length) report.files.findings.push(...d.findings);
@@ -87,23 +91,27 @@
 			}
 
 			if (currentSettings.scan_core !== false) {
+				currentStage = 'core_integrity';
 				setProgress(65, t('scanning_core'));
 				const coreRes = await ajaxCall('vss_run_stage', { stage: 'core_integrity' });
 				report.core = coreRes.data;
 			}
 
 			if (currentSettings.scan_forensics !== false) {
+				currentStage = 'forensics';
 				setProgress(80, t('scanning_forensics'));
 				const forRes = await ajaxCall('vss_run_stage', { stage: 'forensics' });
 				report.forensics = forRes.data;
 			}
 
 			if (currentSettings.scan_audit !== false) {
+				currentStage = 'security_audit';
 				setProgress(92, t('scanning_audit'));
 				const auditRes = await ajaxCall('vss_run_stage', { stage: 'security_audit' });
 				report.audit = auditRes.data;
 			}
 
+			currentStage = 'save_report';
 			setProgress(98, t('saving_report'));
 			const jsonStr = JSON.stringify(report);
 			const b64Report = btoa(unescape(encodeURIComponent(jsonStr)));
@@ -114,11 +122,12 @@
 			renderAll();
 			setProgress(100, t('scan_done', totalFiles, report.scanned_at));
 		} catch (err) {
-			console.error('VSS Scan Error:', err);
-			let detail = '';
+			console.error('VSS Scan Error at ' + currentStage + ':', err);
+			let detail = ' [' + currentStage;
 			if (err && typeof err.status !== 'undefined') {
-				detail = ' [HTTP ' + err.status + (err.statusText ? ' ' + err.statusText : '') + ']';
+				detail += ' / HTTP ' + err.status;
 			}
+			detail += ']';
 			if (err && err.responseJSON && err.responseJSON.data && err.responseJSON.data.message) {
 				detail += ' — ' + err.responseJSON.data.message;
 			}

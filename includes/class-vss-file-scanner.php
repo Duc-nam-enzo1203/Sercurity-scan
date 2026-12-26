@@ -198,7 +198,7 @@ class VSS_File_Scanner {
 				$path = wp_normalize_path( $file->getPathname() );
 				$files[] = $path;
 			}
-		} catch ( Exception $e ) {
+		} catch ( Throwable $e ) {
 			// Fallback: at least scan wp-content and root if iterator hits unreadable dir.
 		}
 

@@ -58,8 +58,10 @@ class VSS_Admin {
 		if ( $hook !== 'toplevel_page_vss-security-scan' ) {
 			return;
 		}
-		wp_enqueue_style( 'vss-admin-css', VSS_PLUGIN_URL . 'assets/admin.css', array(), VSS_VERSION );
-		wp_enqueue_script( 'vss-admin-js', VSS_PLUGIN_URL . 'assets/admin.js', array( 'jquery' ), VSS_VERSION, true );
+		$css_ver = file_exists( VSS_PLUGIN_DIR . 'assets/admin.css' ) ? (string) filemtime( VSS_PLUGIN_DIR . 'assets/admin.css' ) : VSS_VERSION;
+		$js_ver  = file_exists( VSS_PLUGIN_DIR . 'assets/admin.js' ) ? (string) filemtime( VSS_PLUGIN_DIR . 'assets/admin.js' ) : VSS_VERSION;
+		wp_enqueue_style( 'vss-admin-css', VSS_PLUGIN_DIR ? VSS_PLUGIN_URL . 'assets/admin.css' : '', array(), $css_ver );
+		wp_enqueue_script( 'vss-admin-js', VSS_PLUGIN_URL . 'assets/admin.js', array( 'jquery' ), $js_ver, true );
 
 		$last_report = get_option( self::OPTION_LAST_REPORT, null );
 
@@ -295,21 +297,30 @@ class VSS_Admin {
 		}
 		$stage = isset( $_POST['stage'] ) ? sanitize_key( wp_unslash( $_POST['stage'] ) ) : '';
 
-		switch ( $stage ) {
-			case 'prepare_files':
-				wp_send_json_success( VSS_File_Scanner::prepare_file_list() );
-				break;
-			case 'core_integrity':
-				wp_send_json_success( VSS_Core_Integrity::run() );
-				break;
-			case 'forensics':
-				wp_send_json_success( VSS_Forensics::run() );
-				break;
-			case 'security_audit':
-				wp_send_json_success( VSS_Security_Audit::run() );
-				break;
-			default:
-				wp_send_json_error( array( 'message' => 'Stage không hợp lệ.' ), 400 );
+		try {
+			switch ( $stage ) {
+				case 'prepare_files':
+					wp_send_json_success( VSS_File_Scanner::prepare_file_list() );
+					break;
+				case 'core_integrity':
+					wp_send_json_success( VSS_Core_Integrity::run() );
+					break;
+				case 'forensics':
+					wp_send_json_success( VSS_Forensics::run() );
+					break;
+				case 'security_audit':
+					wp_send_json_success( VSS_Security_Audit::run() );
+					break;
+				default:
+					wp_send_json_error( array( 'message' => 'Stage không hợp lệ.' ), 400 );
+			}
+		} catch ( Throwable $e ) {
+			wp_send_json_error(
+				array(
+					'message' => sprintf( '[%s] %s in %s:%d', $stage, $e->getMessage(), basename( $e->getFile() ), $e->getLine() ),
+				),
+				500
+			);
 		}
 	}
 
@@ -320,7 +331,16 @@ class VSS_Admin {
 		}
 		$offset = isset( $_POST['offset'] ) ? max( 0, (int) $_POST['offset'] ) : 0;
 		$limit  = isset( $_POST['limit'] ) ? min( 500, max( 50, (int) $_POST['limit'] ) ) : 250;
-		wp_send_json_success( VSS_File_Scanner::scan_batch( $offset, $limit ) );
+		try {
+			wp_send_json_success( VSS_File_Scanner::scan_batch( $offset, $limit ) );
+		} catch ( Throwable $e ) {
+			wp_send_json_error(
+				array(
+					'message' => sprintf( '[scan_batch:%d] %s in %s:%d', $offset, $e->getMessage(), basename( $e->getFile() ), $e->getLine() ),
+				),
+				500
+			);
+		}
 	}
 
 	public function ajax_save_report() {
