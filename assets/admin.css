@@ -544,3 +544,11 @@
 	white-space: pre-wrap;
 	word-break: break-word;
 }
+
+/* Hide any third-party WP admin notices injected into the plugin header */
+.vss-wrap .notice,
+.vss-wrap .updated,
+.vss-wrap .error,
+.vss-wrap .update-nag {
+	display: none !important;
+}

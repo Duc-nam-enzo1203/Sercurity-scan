@@ -10,6 +10,7 @@ class VSS_Admin {
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'in_admin_header', array( $this, 'suppress_notices_on_plugin_page' ), 999 );
 
 		add_action( 'wp_ajax_vss_run_stage', array( $this, 'ajax_run_stage' ) );
 		add_action( 'wp_ajax_vss_scan_files_batch', array( $this, 'ajax_scan_files_batch' ) );
@@ -38,6 +39,19 @@ class VSS_Admin {
 			'dashicons-shield-alt',
 			80
 		);
+	}
+
+	/**
+	 * Keep the Security Scan dashboard clean by suppressing third-party admin notices on its own page.
+	 */
+	public function suppress_notices_on_plugin_page() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( $screen && $screen->id === 'toplevel_page_vss-security-scan' ) {
+			remove_all_actions( 'admin_notices' );
+			remove_all_actions( 'all_admin_notices' );
+			remove_all_actions( 'user_admin_notices' );
+			remove_all_actions( 'network_admin_notices' );
+		}
 	}
 
 	public function enqueue_assets( $hook ) {
